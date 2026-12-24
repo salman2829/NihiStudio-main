@@ -5,38 +5,38 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowUpRight } from 'lucide-react';
 
-const METALS = [
+const STYLES = [
   {
-    title: '925 Sterling Silver',
-    purity: 'Pure 92.5% Silver',
-    description: 'Anti-tarnish rhodium barrier with brilliant cool white luster.',
+    title: 'Silver Tone',
+    subtitle: 'Cool Minimalist Shine',
+    description: 'Sleek cool-toned elegance designed for effortless everyday stacking.',
     image: 'https://images.unsplash.com/photo-1605100804763-247f67b3557e?q=80&w=800&auto=format&fit=crop',
-    link: '/shop?metal=925+Sterling+Silver',
+    link: '/shop?category=Rings',
     badge: 'Popular',
   },
   {
-    title: '18K Gold Plated',
-    purity: 'Thick Gold Vermeil',
-    description: 'Rich warm golden radiance over pure sterling silver core.',
+    title: 'Warm Gold Tone',
+    subtitle: 'Classic Golden Glow',
+    description: 'Rich warm radiance crafted to pair seamlessly with festive and daily looks.',
     image: 'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?q=80&w=800&auto=format&fit=crop',
-    link: '/shop?metal=18K+Gold+Plated',
-    badge: 'Luxury',
+    link: '/shop?category=Chain',
+    badge: 'Classic',
   },
   {
-    title: '14K Rose Gold',
-    purity: 'Blush Copper Gold Alloy',
-    description: 'Romantic pink warmth engineered for everyday flattering shine.',
+    title: 'Rose Blush',
+    subtitle: 'Soft Pink Hue',
+    description: 'Romantic blush warmth designed for delicate layering and gifting.',
     image: 'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?q=80&w=800&auto=format&fit=crop',
-    link: '/shop?metal=14K+Rose+Gold',
+    link: '/shop?category=Bracelet',
     badge: 'Trending',
   },
   {
-    title: 'Lab-Grown Diamonds',
-    purity: 'VVS Clarity / E-F Color',
-    description: 'Conflict-free ethical luxury with supreme diamond fire.',
+    title: 'Everyday Sparkle',
+    subtitle: 'Modern Statement Pieces',
+    description: 'Eye-catching silhouettes curated to brighten any occasion.',
     image: 'https://images.unsplash.com/photo-1599643477877-530eb83abc8e?q=80&w=800&auto=format&fit=crop',
-    link: '/shop?metal=Lab-grown+Diamonds',
-    badge: 'Certified',
+    link: '/shop',
+    badge: 'Curated',
   },
 ];
 
@@ -46,18 +46,18 @@ export default function ShopByMetal() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-10">
           <p className="text-[11px] font-bold text-[#D4AF37] uppercase tracking-[0.2em] mb-1">
-            Precious Metals & Gems
+            Signature Finishes
           </p>
           <h2 className="text-2xl sm:text-3xl font-serif font-semibold text-gray-900">
-            Shop by Metal & Gemstone
+            Shop by Finish &amp; Style
           </h2>
           <p className="text-xs sm:text-sm text-gray-500 mt-1">
-            Choose your signature metal finish engineered to never fade.
+            Choose your signature look crafted for effortless everyday wear.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          {METALS.map((m, idx) => (
+          {STYLES.map((m, idx) => (
             <Link
               key={idx}
               href={m.link}
@@ -82,7 +82,7 @@ export default function ShopByMetal() {
               {/* Content */}
               <div className="relative z-10 text-white space-y-1">
                 <p className="text-xs font-semibold text-[#D4AF37] tracking-wider uppercase">
-                  {m.purity}
+                  {m.subtitle}
                 </p>
                 <div className="flex items-center justify-between">
                   <h3 className="text-xl font-serif font-medium text-white group-hover:text-rose-200 transition-colors">

@@ -1,13 +1,31 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { User, Order, CustomerAddress } from './types';
+import { User, Order, CustomerAddress, CartItem, AppliedCoupon } from './types';
 
-const WOOCOMMERCE_API_URL = process.env.NEXT_PUBLIC_WOOCOMMERCE_API_URL || process.env.WOOCOMMERCE_API_URL || 'https://lightsalmon-squid-120374.hostingersite.com';
-const WOOCOMMERCE_CONSUMER_KEY = process.env.WOOCOMMERCE_CONSUMER_KEY || 'ck_081a4a709e11de50c96e72c9d5d7177006277145';
-const WOOCOMMERCE_CONSUMER_SECRET = process.env.WOOCOMMERCE_CONSUMER_SECRET || 'cs_a42e25a6fd53611ae3a08a571d3a4e5d256513c0';
+const WOOCOMMERCE_API_URL = (
+  process.env.WOOCOMMERCE_API_URL ||
+  process.env.NEXT_PUBLIC_WOOCOMMERCE_API_URL ||
+  ''
+).replace(/\/+$/, '');
+const WOOCOMMERCE_CONSUMER_KEY = process.env.WOOCOMMERCE_CONSUMER_KEY || '';
+const WOOCOMMERCE_CONSUMER_SECRET = process.env.WOOCOMMERCE_CONSUMER_SECRET || '';
 
-const SESSION_SECRET = process.env.SESSION_SECRET || 'nihi-studio-luxury-jewelry-session-secret-key-2026';
+declare global {
+  // eslint-disable-next-line no-var
+  var __NIHI_RUNTIME_SESSION_SECRET__: string | undefined;
+}
+
+function getSessionSecret(): string {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  if (!globalThis.__NIHI_RUNTIME_SESSION_SECRET__) {
+    globalThis.__NIHI_RUNTIME_SESSION_SECRET__ = crypto.randomBytes(32).toString('hex');
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[Security] SESSION_SECRET environment variable is not set.');
+    }
+  }
+  return globalThis.__NIHI_RUNTIME_SESSION_SECRET__;
+}
 
 function getAuthHeader() {
   return 'Basic ' + Buffer.from(`${WOOCOMMERCE_CONSUMER_KEY}:${WOOCOMMERCE_CONSUMER_SECRET}`).toString('base64');
@@ -108,7 +126,7 @@ export function createSessionToken(user: User): string {
     exp: Date.now() + 1000 * 60 * 60 * 24 * 30, // 30 days
   });
   const b64Payload = Buffer.from(payload).toString('base64url');
-  const signature = crypto.createHmac('sha256', SESSION_SECRET).update(b64Payload).digest('base64url');
+  const signature = crypto.createHmac('sha256', getSessionSecret()).update(b64Payload).digest('base64url');
   return `${b64Payload}.${signature}`;
 }
 
@@ -120,7 +138,7 @@ export function verifySessionToken(token: string): any | null {
     const parts = token.split('.');
     if (parts.length !== 2) return null;
     const [b64Payload, signature] = parts;
-    const expectedSignature = crypto.createHmac('sha256', SESSION_SECRET).update(b64Payload).digest('base64url');
+    const expectedSignature = crypto.createHmac('sha256', getSessionSecret()).update(b64Payload).digest('base64url');
     if (signature !== expectedSignature) return null;
 
     const payload = JSON.parse(Buffer.from(b64Payload, 'base64url').toString('utf-8'));
@@ -280,7 +298,7 @@ export function generateOtpChallenge(target: string): { otp: string; challengeTo
   const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
 
   const dataToSign = `${normalizedTarget}:${otp}:${expiresAt}`;
-  const signature = crypto.createHmac('sha256', SESSION_SECRET).update(dataToSign).digest('hex');
+  const signature = crypto.createHmac('sha256', getSessionSecret()).update(dataToSign).digest('hex');
   const challengeToken = `${expiresAt}.${signature}`;
 
   // Also save to globalThis store for fallback
@@ -311,12 +329,11 @@ export function verifyOtpChallenge(
 
       if (expiresAt > Date.now()) {
         const computedSignature = crypto
-          .createHmac('sha256', SESSION_SECRET)
+          .createHmac('sha256', getSessionSecret())
           .update(`${normalizedTarget}:${cleanOtp}:${expiresAt}`)
           .digest('hex');
 
         if (computedSignature === expectedSignature) {
-          console.log(`[OTP HMAC SUCCESS] Verified for ${normalizedTarget}`);
           getGlobalOtpStore().delete(normalizedTarget);
           return true;
         }
@@ -334,7 +351,6 @@ export function verifyOtpChallenge(
 
   if (record && record.expiresAt > Date.now() && record.otp === cleanOtp) {
     store.delete(normalizedTarget);
-    console.log(`[OTP STORE SUCCESS] Verified for ${normalizedTarget}`);
     return true;
   }
 
@@ -462,6 +478,7 @@ export async function getWooCustomerById(id: number | string): Promise<User | nu
           ...COMMON_FETCH_HEADERS,
           Authorization: getAuthHeader(),
         },
+        cache: 'no-store',
         signal: controller.signal,
       });
       clearTimeout(timeoutId);
@@ -549,34 +566,90 @@ export async function updateWooCustomer(id: number | string, updateData: Partial
 }
 
 /**
- * Fetch customer's orders
+ * Fetch customer's orders (merges customer_id matches + historical email matches, deduplicated & newest first)
  */
 export async function getWooCustomerOrders(customerId: number | string, customerEmail?: string): Promise<Order[]> {
-  try {
-    let url = `${WOOCOMMERCE_API_URL}/wp-json/wc/v3/orders?customer=${customerId}&per_page=20`;
-    let res = await fetch(url, {
-      headers: {
-        ...COMMON_FETCH_HEADERS,
-        Authorization: getAuthHeader(),
-      },
-      next: { revalidate: 0 },
-    });
+  if (!WOOCOMMERCE_API_URL || !WOOCOMMERCE_CONSUMER_KEY || !WOOCOMMERCE_CONSUMER_SECRET) {
+    return [];
+  }
 
-    if (!res.ok && customerEmail) {
-      url = `${WOOCOMMERCE_API_URL}/wp-json/wc/v3/orders?search=${encodeURIComponent(customerEmail)}&per_page=20`;
-      res = await fetch(url, {
-        headers: {
-          ...COMMON_FETCH_HEADERS,
-          Authorization: getAuthHeader(),
-        },
-      });
+  const normalizedEmail = (customerEmail || '').trim().toLowerCase();
+  const numericCustomerId =
+    typeof customerId === 'number'
+      ? customerId
+      : /^\d+$/.test(String(customerId))
+      ? parseInt(String(customerId), 10)
+      : null;
+
+  const headers = {
+    ...COMMON_FETCH_HEADERS,
+    Authorization: getAuthHeader(),
+  };
+
+  const requests: Promise<any[]>[] = [];
+
+  if (numericCustomerId && numericCustomerId > 0) {
+    requests.push(
+      fetch(`${WOOCOMMERCE_API_URL}/wp-json/wc/v3/orders?customer=${numericCustomerId}&per_page=50`, {
+        headers,
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      })
+        .then((res) => (res.ok ? res.json() : []))
+        .then((data) => (Array.isArray(data) ? data : []))
+        .catch(() => [])
+    );
+  }
+
+  // Also fetch historical orders placed with this billing email (e.g. orders stored with customer_id: 0)
+  if (normalizedEmail) {
+    requests.push(
+      fetch(
+        `${WOOCOMMERCE_API_URL}/wp-json/wc/v3/orders?search=${encodeURIComponent(normalizedEmail)}&per_page=50`,
+        {
+          headers,
+          cache: 'no-store',
+          signal: AbortSignal.timeout(8000),
+        }
+      )
+        .then((res) => (res.ok ? res.json() : []))
+        .then((data) => {
+          if (!Array.isArray(data)) return [];
+          return data.filter((ord: any) => {
+            const billingEmail = String(ord?.billing?.email || '').trim().toLowerCase();
+            const metaAccountEmail = String(
+              ord?.meta_data?.find((m: any) => m.key === '_nihi_account_email')?.value || ''
+            )
+              .trim()
+              .toLowerCase();
+            const matchesCustId = numericCustomerId && Number(ord?.customer_id) === numericCustomerId;
+            return billingEmail === normalizedEmail || metaAccountEmail === normalizedEmail || Boolean(matchesCustId);
+          });
+        })
+        .catch(() => [])
+    );
+  }
+
+  if (requests.length === 0) return [];
+
+  try {
+    const results = await Promise.all(requests);
+    const byId = new Map<number, any>();
+    for (const list of results) {
+      for (const ord of list) {
+        if (ord && typeof ord.id === 'number' && !byId.has(ord.id)) {
+          byId.set(ord.id, ord);
+        }
+      }
     }
 
-    if (!res.ok) return [];
-    const data = await res.json();
-    if (!Array.isArray(data)) return [];
+    const merged = Array.from(byId.values()).sort((a, b) => {
+      const ta = Date.parse(a.date_created_gmt || a.date_created || '') || 0;
+      const tb = Date.parse(b.date_created_gmt || b.date_created || '') || 0;
+      return tb - ta || b.id - a.id;
+    });
 
-    return data.map((ord: any): Order => ({
+    return merged.map((ord: any): Order => ({
       id: ord.id,
       status: ord.status,
       currency: ord.currency,
@@ -643,5 +716,170 @@ function mapWooCustomerToUser(item: any): User {
     billing: mapAddress(item.billing),
     shipping: mapAddress(item.shipping),
   };
+}
+
+// ==========================================
+// Per-User Persistent Cart & Wishlist Store
+// ==========================================
+
+export interface SavedCartRecord {
+  cart: CartItem[];
+  wishlist: string[];
+  appliedCoupon?: AppliedCoupon | null;
+  updatedAt: number;
+}
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __NIHI_USER_CART_MAP__: Map<string, SavedCartRecord> | undefined;
+}
+
+function getCartStorageFilePath(): string {
+  return path.join(process.cwd(), '.user_cart_store.json');
+}
+
+function getGlobalCartMap(): Map<string, SavedCartRecord> {
+  if (!globalThis.__NIHI_USER_CART_MAP__) {
+    globalThis.__NIHI_USER_CART_MAP__ = new Map<string, SavedCartRecord>();
+    try {
+      const filePath = getCartStorageFilePath();
+      if (fs.existsSync(filePath)) {
+        const parsed: Record<string, SavedCartRecord> = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+        Object.entries(parsed).forEach(([k, v]) => {
+          globalThis.__NIHI_USER_CART_MAP__!.set(k.toLowerCase(), v);
+        });
+      }
+    } catch {
+      // Ignore read errors on restricted environments
+    }
+  }
+  return globalThis.__NIHI_USER_CART_MAP__;
+}
+
+function saveCartMapToDisk() {
+  try {
+    const map = globalThis.__NIHI_USER_CART_MAP__;
+    if (!map) return;
+    const obj: Record<string, SavedCartRecord> = {};
+    map.forEach((value, key) => {
+      obj[key] = value;
+    });
+    fs.writeFileSync(getCartStorageFilePath(), JSON.stringify(obj, null, 2), 'utf-8');
+  } catch {
+    // Ignore write errors on serverless/read-only environments
+  }
+}
+
+function cartKeyForUser(userId: number | string, email?: string): string {
+  if (email && email.trim()) return email.trim().toLowerCase();
+  return `id:${String(userId)}`;
+}
+
+/**
+ * Retrieve a logged-in user's saved cart & wishlist (checks WooCommerce meta_data + local persistent fallback)
+ */
+export async function getUserCartAndWishlist(
+  userId: number | string,
+  email?: string
+): Promise<SavedCartRecord> {
+  const key = cartKeyForUser(userId, email);
+  const map = getGlobalCartMap();
+  const localRecord = map.get(key) || map.get(`id:${String(userId)}`) || null;
+
+  let wooRecord: SavedCartRecord | null = null;
+  if (WOOCOMMERCE_API_URL && WOOCOMMERCE_CONSUMER_KEY && typeof userId === 'number') {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(`${WOOCOMMERCE_API_URL}/wp-json/wc/v3/customers/${userId}`, {
+        headers: {
+          ...COMMON_FETCH_HEADERS,
+          Authorization: getAuthHeader(),
+        },
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const data = await res.json();
+        const meta: Array<{ key: string; value: any }> = Array.isArray(data.meta_data) ? data.meta_data : [];
+        const cartMeta = meta.find((m) => m.key === '_nihi_cart')?.value;
+        const wishlistMeta = meta.find((m) => m.key === '_nihi_wishlist')?.value;
+        const couponMeta = meta.find((m) => m.key === '_nihi_coupon')?.value;
+        const updatedAtMeta = Number(meta.find((m) => m.key === '_nihi_cart_updated_at')?.value || 0);
+
+        if (cartMeta !== undefined || wishlistMeta !== undefined || couponMeta !== undefined) {
+          const parsedCart = typeof cartMeta === 'string' ? JSON.parse(cartMeta || '[]') : Array.isArray(cartMeta) ? cartMeta : [];
+          const parsedWishlist = typeof wishlistMeta === 'string' ? JSON.parse(wishlistMeta || '[]') : Array.isArray(wishlistMeta) ? wishlistMeta : [];
+          const parsedCoupon = typeof couponMeta === 'string' && couponMeta ? JSON.parse(couponMeta) : couponMeta && typeof couponMeta === 'object' ? couponMeta : null;
+          wooRecord = {
+            cart: Array.isArray(parsedCart) ? parsedCart : [],
+            wishlist: Array.isArray(parsedWishlist) ? parsedWishlist : [],
+            appliedCoupon: parsedCoupon && parsedCoupon.code ? parsedCoupon : null,
+            updatedAt: isNaN(updatedAtMeta) ? 0 : updatedAtMeta,
+          };
+        }
+      }
+    } catch {
+      // Fallback to local persistent store
+    }
+  }
+
+  if (wooRecord && localRecord) {
+    return wooRecord.updatedAt >= localRecord.updatedAt ? wooRecord : localRecord;
+  }
+  return wooRecord || localRecord || { cart: [], wishlist: [], updatedAt: 0 };
+}
+
+/**
+ * Persist a logged-in user's cart & wishlist (local persistent store + WooCommerce customer meta_data)
+ */
+export async function saveUserCartAndWishlist(
+  userId: number | string,
+  email: string | undefined,
+  data: { cart: CartItem[]; wishlist: string[]; appliedCoupon?: AppliedCoupon | null }
+): Promise<SavedCartRecord> {
+  const key = cartKeyForUser(userId, email);
+  const record: SavedCartRecord = {
+    cart: Array.isArray(data.cart) ? data.cart : [],
+    wishlist: Array.isArray(data.wishlist) ? data.wishlist : [],
+    appliedCoupon: data.appliedCoupon && data.appliedCoupon.code ? data.appliedCoupon : null,
+    updatedAt: Date.now(),
+  };
+
+  const map = getGlobalCartMap();
+  map.set(key, record);
+  map.set(`id:${String(userId)}`, record);
+  saveCartMapToDisk();
+
+  if (WOOCOMMERCE_API_URL && WOOCOMMERCE_CONSUMER_KEY && typeof userId === 'number') {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      await fetch(`${WOOCOMMERCE_API_URL}/wp-json/wc/v3/customers/${userId}`, {
+        method: 'PUT',
+        headers: {
+          ...COMMON_FETCH_HEADERS,
+          Authorization: getAuthHeader(),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          meta_data: [
+            { key: '_nihi_cart', value: JSON.stringify(record.cart) },
+            { key: '_nihi_wishlist', value: JSON.stringify(record.wishlist) },
+            { key: '_nihi_coupon', value: record.appliedCoupon ? JSON.stringify(record.appliedCoupon) : '' },
+            { key: '_nihi_cart_updated_at', value: String(record.updatedAt) },
+          ],
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+    } catch {
+      // Local disk persistence succeeded even if WooCommerce meta write failed
+    }
+  }
+
+  return record;
 }
 

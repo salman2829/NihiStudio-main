@@ -30,7 +30,9 @@ function AccountContent() {
   const [activeTab, setActiveTab] = useState<'orders' | 'addresses' | 'profile' | 'privacy'>(initialTab);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [erasureRequested, setErasureRequested] = useState(false);
 
@@ -83,14 +85,17 @@ function AccountContent() {
 
   const fetchOrders = async () => {
     setLoadingOrders(true);
+    setOrdersError(null);
     try {
-      const res = await fetch('/api/customer/orders');
+      const res = await fetch('/api/customer/orders', { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        const data = await res.json();
-        setOrders(data.orders || []);
+        setOrders(Array.isArray(data.orders) ? data.orders : []);
+      } else {
+        setOrdersError(data.error || 'Could not load your orders right now. Please try again.');
       }
     } catch {
-      // ignore
+      setOrdersError('Network error while loading your orders. Please refresh and try again.');
     } finally {
       setLoadingOrders(false);
     }
@@ -100,6 +105,7 @@ function AccountContent() {
     e.preventDefault();
     setIsSaving(true);
     setSaveSuccess(false);
+    setSaveError(null);
 
     try {
       const res = await fetch('/api/customer/profile', {
@@ -113,19 +119,30 @@ function AccountContent() {
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        const data = await res.json();
         if (data.user) {
           setUser(data.user);
         }
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 3000);
+      } else {
+        setSaveError(data.error || 'Could not save your profile changes.');
       }
     } catch {
-      // ignore
+      setSaveError('Network error while saving changes. Please try again.');
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const formatAmount = (val: string | number) => {
+    const num = typeof val === 'number' ? val : parseFloat(val || '0');
+    if (Number.isNaN(num)) return '0';
+    return num.toLocaleString('en-IN', {
+      minimumFractionDigits: Number.isInteger(num) ? 0 : 2,
+      maximumFractionDigits: 2,
+    });
   };
 
   if (!user) {
@@ -161,17 +178,17 @@ function AccountContent() {
           <div className="p-5 rounded-2xl bg-[#FAF7F5] border border-[#F0EBE6]">
             <Truck className="w-5 h-5 text-[#E9708A] mb-2" />
             <h4 className="text-xs font-bold text-gray-900 mb-1">Live Order Tracking</h4>
-            <p className="text-[11px] text-gray-500">Track your pure silver and lab diamond jewelry dispatch in real-time.</p>
+            <p className="text-[11px] text-gray-500">Track your jewelry orders and dispatch status in real-time.</p>
           </div>
           <div className="p-5 rounded-2xl bg-[#FAF7F5] border border-[#F0EBE6]">
             <ShieldCheck className="w-5 h-5 text-[#D4AF37] mb-2" />
-            <h4 className="text-xs font-bold text-gray-900 mb-1">6-Month Warranty Card</h4>
-            <p className="text-[11px] text-gray-500">Digital hallmark & anti-tarnish certificate stored with every purchase.</p>
+            <h4 className="text-xs font-bold text-gray-900 mb-1">7-Day Returns</h4>
+            <p className="text-[11px] text-gray-500">Simple 7-day returns on eligible unused pieces in original packaging.</p>
           </div>
           <div className="p-5 rounded-2xl bg-[#FAF7F5] border border-[#F0EBE6]">
             <Sparkles className="w-5 h-5 text-[#E9708A] mb-2" />
-            <h4 className="text-xs font-bold text-gray-900 mb-1">VIP Priority Concierge</h4>
-            <p className="text-[11px] text-gray-500">Early access to limited handcrafted artisan silver drops.</p>
+            <h4 className="text-xs font-bold text-gray-900 mb-1">Dedicated Support</h4>
+            <p className="text-[11px] text-gray-500">Chat with us 10 AM – 8 PM, 7 days a week for styling or order help.</p>
           </div>
         </div>
       </div>
@@ -281,17 +298,32 @@ function AccountContent() {
                 </button>
               </div>
 
+              {ordersError && (
+                <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-center justify-between gap-3 text-xs text-rose-700">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                    <span>{ordersError}</span>
+                  </div>
+                  <button
+                    onClick={fetchOrders}
+                    className="px-3 py-1.5 bg-[#1A1818] text-white rounded-lg font-semibold uppercase tracking-wider shrink-0 cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
               {loadingOrders ? (
                 <div className="py-16 text-center text-gray-400">
                   <div className="w-6 h-6 border-2 border-[#E9708A] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
                   <p className="text-xs">Fetching your order history...</p>
                 </div>
-              ) : orders.length === 0 ? (
+              ) : orders.length === 0 && !ordersError ? (
                 <div className="p-8 sm:p-12 text-center bg-[#FAF7F5] rounded-3xl border border-[#F0EBE6]">
                   <ShoppingBag className="w-10 h-10 text-gray-300 mx-auto mb-3" />
                   <h3 className="font-serif text-lg font-bold text-gray-900 mb-1">No orders yet</h3>
                   <p className="text-xs text-gray-500 mb-6 max-w-sm mx-auto">
-                    When you place orders for 925 hallmarked fine silver, they will appear here with live tracking.
+                    When you place orders at Nihi Studio, they will appear here with live tracking.
                   </p>
                   <Link
                     href="/shop"
@@ -319,42 +351,65 @@ function AccountContent() {
                           <span
                             className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                               ord.status === 'completed'
-                                ? 'bg-emerald-50 text-emerald-700'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                 : ord.status === 'processing'
-                                ? 'bg-blue-50 text-blue-700'
-                                : 'bg-amber-50 text-amber-700'
+                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : ord.status === 'cancelled' || ord.status === 'refunded' || ord.status === 'failed'
+                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                : 'bg-amber-50 text-amber-700 border border-amber-200'
                             }`}
                           >
                             {ord.status}
                           </span>
                           <span className="font-serif text-sm font-bold text-gray-900">
-                            ₹{parseFloat(ord.total).toLocaleString('en-IN')}
+                            ₹{formatAmount(ord.total)}
                           </span>
                         </div>
                       </div>
 
                       {/* Items */}
-                      <div className="py-4 space-y-3">
+                      <div className="py-4 space-y-2.5">
                         {ord.lineItems.map((li) => (
-                          <div key={li.id} className="flex items-center justify-between text-xs">
+                          <div key={li.id} className="flex items-center justify-between text-xs gap-3">
                             <span className="font-medium text-gray-800">
                               {li.name} <span className="text-gray-400">× {li.quantity}</span>
                             </span>
-                            <span className="text-gray-600 font-semibold">₹{parseFloat(li.total).toLocaleString('en-IN')}</span>
+                            <span className="text-gray-600 font-semibold shrink-0">₹{formatAmount(li.total)}</span>
                           </div>
                         ))}
+                        {parseFloat(ord.discountTotal || '0') > 0 && (
+                          <div className="flex items-center justify-between text-xs text-[#C94D6A] font-semibold pt-1">
+                            <span>Coupon Discount</span>
+                            <span>-₹{formatAmount(ord.discountTotal)}</span>
+                          </div>
+                        )}
+                        {parseFloat(ord.shippingTotal || '0') > 0 && (
+                          <div className="flex items-center justify-between text-xs text-gray-500">
+                            <span>Shipping</span>
+                            <span>₹{formatAmount(ord.shippingTotal)}</span>
+                          </div>
+                        )}
                       </div>
 
                       {/* Footer Info */}
-                      <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between text-[11px] text-gray-500">
-                        <span className="flex items-center gap-1">
-                          <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" /> BIS 925 Hallmarked
+                      <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
+                        <span className="flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#D4AF37]" />
+                          <span className="truncate max-w-[260px]">{ord.paymentMethodTitle}</span>
                         </span>
-                        {ord.trackingNumber && (
-                          <span className="text-[#E9708A] font-semibold">
-                            Tracking: {ord.trackingNumber}
-                          </span>
-                        )}
+                        <div className="flex items-center gap-3">
+                          {ord.trackingNumber && (
+                            <span className="text-[#E9708A] font-semibold">
+                              Tracking: {ord.trackingNumber}
+                            </span>
+                          )}
+                          <Link
+                            href="/track-order"
+                            className="inline-flex items-center gap-1 text-[#C94D6A] font-semibold hover:underline"
+                          >
+                            Track Order <ExternalLink className="w-3 h-3" />
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -377,6 +432,13 @@ function AccountContent() {
                 <div className="mb-6 p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <p className="font-semibold">Profile details updated successfully!</p>
+                </div>
+              )}
+
+              {saveError && (
+                <div className="mb-6 p-3.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <p className="font-semibold">{saveError}</p>
                 </div>
               )}
 

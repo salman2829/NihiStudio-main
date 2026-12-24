@@ -9,6 +9,10 @@ import SearchModal from '@/components/SearchModal';
 import SizeGuideModal from '@/components/SizeGuideModal';
 import AuthModal from '@/components/AuthModal';
 import CookieBanner from '@/components/CookieBanner';
+import WelcomeFlashcard from '@/components/WelcomeFlashcard';
+import ToastContainer from '@/components/ToastContainer';
+import WhatsAppButton from '@/components/WhatsAppButton';
+import { SITE_CONFIG } from '@/config/site';
 
 const cormorant = Cormorant_Garamond({
   weight: ['300', '400', '500', '600', '700'],
@@ -25,18 +29,21 @@ const plusJakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: 'Nihi Studio | Everyday Fine Jewelry - 925 Hallmarked Silver & 18K Gold',
+  metadataBase: new URL(SITE_CONFIG.url),
+  title: 'Nihi Studio | Everyday Fine Jewelry',
   description:
-    'Discover everyday luxury fine jewelry by Nihi Studio. Handcrafted in 925 pure sterling silver, 18K gold vermeil, and lab-grown diamonds with 6-month anti-tarnish warranty.',
+    'Discover everyday luxury jewelry by Nihi Studio with express insured shipping and 7-day returns.',
   keywords: [
     'fine jewelry',
-    '925 silver jewelry',
-    'solitaire rings',
-    'giva jewelry',
-    'lab grown diamonds',
-    'gold plated necklace',
-    'tennis bracelet',
+    'everyday jewelry',
+    'rings',
+    'necklaces',
+    'bracelets',
+    'nihi studio',
   ],
+  alternates: {
+    canonical: '/',
+  },
   icons: {
     icon: [
       { url: '/favicon.ico' },
@@ -48,8 +55,16 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: 'Nihi Studio | Everyday Fine Jewelry',
-    description: 'Everyday fine jewelry crafted in pure 925 silver and 18K gold.',
+    description: 'Discover everyday luxury jewelry by Nihi Studio with 7-day returns.',
+    url: SITE_CONFIG.url,
+    siteName: SITE_CONFIG.name,
     type: 'website',
+    images: [{ url: '/logo.png', alt: 'Nihi Studio Fine Jewelry' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Nihi Studio | Everyday Fine Jewelry',
+    description: 'Discover everyday luxury jewelry by Nihi Studio with 7-day returns.',
     images: ['/logo.png'],
   },
 };
@@ -72,6 +87,9 @@ export default function RootLayout({
         <SearchModal />
         <SizeGuideModal />
         <AuthModal />
+        <WelcomeFlashcard />
+        <ToastContainer />
+        <WhatsAppButton />
         <CookieBanner />
       </body>
     </html>

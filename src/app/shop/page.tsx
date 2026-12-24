@@ -3,11 +3,17 @@
 import React, { useState, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Filter, SlidersHorizontal, X, Sparkles, ChevronDown } from 'lucide-react';
-import { PRODUCTS, CATEGORIES } from '@/lib/mock-data';
+import { Product } from '@/lib/types';
 import ProductCard from '@/components/ProductCard';
 import { useStore } from '@/store/useStore';
 
-const METALS = ['925 Sterling Silver', '18K Gold Plated', '14K Rose Gold', 'Lab-grown Diamonds'];
+interface ShopCategory {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+const METALS = ['Silver Tone', 'Gold Tone', 'Rose Gold Tone', 'Everyday Jewelry'];
 
 function ShopContent() {
   const searchParams = useSearchParams();
@@ -15,11 +21,12 @@ function ShopContent() {
   const initialMetal = searchParams.get('metal') || 'all';
   const filterParam = searchParams.get('filter');
 
-  const { currency, wishlist } = useStore();
+  const { currency, wishlist, user, setIsAuthModalOpen } = useStore();
 
-  const [products, setProducts] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>(CATEGORIES);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<ShopCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
   const [selectedMetal, setSelectedMetal] = useState<string>(initialMetal);
@@ -28,27 +35,32 @@ function ShopContent() {
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
   // Fetch Live Products from WooCommerce / API
-  React.useEffect(() => {
-    async function loadCatalog() {
-      try {
-        const res = await fetch('/api/products');
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.products)) {
-            setProducts(data.products);
-          }
-          if (Array.isArray(data.categories) && data.categories.length > 0) {
-            setCategories(data.categories);
-          }
-        }
-      } catch (err) {
-        console.error('Failed to fetch shop products:', err);
-      } finally {
-        setIsLoading(false);
+  const loadCatalog = React.useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const res = await fetch('/api/products', { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error('Unable to load products right now.');
       }
+      const data = await res.json();
+      if (Array.isArray(data.products)) {
+        setProducts(data.products);
+      }
+      if (Array.isArray(data.categories) && data.categories.length > 0) {
+        setCategories(data.categories);
+      }
+    } catch {
+      setLoadError('Unable to reach our catalog right now. Please try again in a moment.');
+      setProducts([]);
+    } finally {
+      setIsLoading(false);
     }
-    loadCatalog();
   }, []);
+
+  React.useEffect(() => {
+    void loadCatalog();
+  }, [loadCatalog]);
 
   // Sync when searchParams change
   React.useEffect(() => {
@@ -85,7 +97,7 @@ function ShopContent() {
 
   const hasActiveFilters = selectedCategory !== 'all' || selectedMetal !== 'all' || showOnlyWishlist;
 
-  const activeCategoryList = categories.length > 0 ? categories : CATEGORIES;
+  const activeCategoryList = categories;
 
   return (
     <div className="bg-[#FAF7F5]/40 min-h-screen py-8 sm:py-12">
@@ -99,7 +111,7 @@ function ShopContent() {
             {showOnlyWishlist ? 'Your Wishlist Favorites' : selectedCategory !== 'all' ? selectedCategory : 'All Jewelry Collections'}
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-2">
-            925 Hallmarked silver and 18K gold vermeil engineered with 6-month anti-tarnish protection.
+            Thoughtfully crafted everyday jewelry with express insured shipping and 7-day returns.
           </p>
         </div>
 
@@ -246,16 +258,52 @@ function ShopContent() {
               </div>
             </div>
 
-            {/* Hallmark Assurance Note */}
+            {/* Returns Assurance Note */}
             <div className="pt-4 border-t border-gray-100 bg-[#FAF7F5] p-3.5 rounded-xl text-[11px] text-gray-600 leading-relaxed">
-              <strong className="text-gray-900 block mb-1">Authenticity Guaranteed</strong>
-              All Nihi Studio silver jewelry carries the official BIS 925 Hallmark and includes a certificate of authenticity.
+              <strong className="text-gray-900 block mb-1">7-Day Returns</strong>
+              Shop with confidence — eligible unused pieces can be returned within 7 days of delivery.
             </div>
           </aside>
 
           {/* Product Grid (3 cols on desktop) */}
-          <div className="lg:col-span-3">
-            {filteredProducts.length === 0 ? (
+          <div className="lg:col-span-3 space-y-4">
+            {loadError && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3 text-xs text-amber-900">
+                <span>{loadError}</span>
+                <button
+                  type="button"
+                  onClick={() => void loadCatalog()}
+                  className="px-3 py-1.5 bg-[#1A1818] text-white rounded-lg font-semibold uppercase tracking-wider shrink-0 cursor-pointer"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+            {isLoading ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-6 animate-pulse">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="bg-white rounded-3xl p-4 border border-[#EFE9E6] space-y-3">
+                    <div className="aspect-square w-full bg-[#FAF7F5] rounded-2xl" />
+                    <div className="h-3 w-20 bg-[#FAF7F5] rounded" />
+                    <div className="h-4 w-3/4 bg-[#FAF7F5] rounded" />
+                    <div className="h-5 w-1/3 bg-[#FAF7F5] rounded" />
+                  </div>
+                ))}
+              </div>
+            ) : showOnlyWishlist && !user ? (
+              <div className="bg-white rounded-2xl p-12 text-center border border-[#EFE9E6] shadow-xs space-y-4">
+                <p className="text-base font-serif text-gray-800 font-semibold">Sign in to view your wishlist</p>
+                <p className="text-xs text-gray-500 max-w-sm mx-auto">
+                  Your saved wishlist pieces are linked to your account so they stay saved across sessions.
+                </p>
+                <button
+                  onClick={() => setIsAuthModalOpen(true, 'login')}
+                  className="px-6 py-2.5 bg-[#1A1818] text-white text-xs font-semibold uppercase tracking-wider rounded-lg hover:bg-black transition-colors cursor-pointer"
+                >
+                  Sign In / Register
+                </button>
+              </div>
+            ) : filteredProducts.length === 0 ? (
               <div className="bg-white rounded-2xl p-12 text-center border border-[#EFE9E6] shadow-xs space-y-4">
                 <p className="text-base font-serif text-gray-800">No jewelry matching your filter selection</p>
                 <p className="text-xs text-gray-500 max-w-sm mx-auto">
@@ -301,7 +349,7 @@ function ShopContent() {
                   >
                     All Categories
                   </button>
-                  {CATEGORIES.map((cat) => (
+                  {activeCategoryList.map((cat) => (
                     <button
                       key={cat.id}
                       onClick={() => setSelectedCategory(cat.name)}

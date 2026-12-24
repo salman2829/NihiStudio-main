@@ -1,28 +1,29 @@
 'use client';
 
 import React from 'react';
-import { ShieldCheck, Sparkles, RotateCcw, Truck } from 'lucide-react';
+import { Sparkles, RotateCcw, Truck, MessageCircle } from 'lucide-react';
+import { SITE_CONFIG } from '@/config/site';
 
 const BADGES = [
   {
-    icon: ShieldCheck,
-    title: 'BIS Hallmarked 925 Pure Silver',
-    description: 'Every single piece is stamped and laboratory-certified for 92.5% silver purity.',
-  },
-  {
     icon: Sparkles,
-    title: '6-Month Anti-Tarnish Warranty',
-    description: 'Free re-plating & lifetime polishing support for timeless sparkle.',
+    title: 'Everyday Fine Style',
+    description: 'Thoughtfully crafted jewelry designed to elevate your daily look effortlessly.',
   },
   {
     icon: RotateCcw,
-    title: '30-Day Hassle-Free Returns',
-    description: 'Complimentary reverse doorstep pickup with 100% money-back guarantee.',
+    title: '7-Day Returns',
+    description: 'Simple 7-day returns on eligible unused items in original packaging.',
   },
   {
     icon: Truck,
-    title: 'Free Insured Express Delivery',
-    description: 'Dispatched in discreet, tamper-evident security vault gift packaging.',
+    title: 'Express Insured Delivery',
+    description: 'Dispatched in discreet, tamper-evident gift packaging across India & US.',
+  },
+  {
+    icon: MessageCircle,
+    title: 'Dedicated Support',
+    description: `Available ${SITE_CONFIG.supportHours} via WhatsApp and email.`,
   },
 ];
 

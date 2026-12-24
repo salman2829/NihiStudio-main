@@ -3,8 +3,9 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Mail, ArrowRight, ShieldCheck, Heart, Sparkles, Check } from 'lucide-react';
+import { Mail, ArrowRight, ShieldCheck, Sparkles, Check, MessageCircle, Clock } from 'lucide-react';
 import { useStore } from '@/store/useStore';
+import { SITE_CONFIG, getWhatsAppUrl } from '@/config/site';
 
 export default function Footer() {
   const [email, setEmail] = useState('');
@@ -80,11 +81,28 @@ export default function Footer() {
               </span>
             </Link>
             <p className="text-xs text-gray-400 leading-relaxed max-w-sm">
-              Nihi Studio crafts timeless, accessible fine jewelry in pure 925 sterling silver and thick 18K gold vermeil, engineered with anti-tarnish e-coatings for everyday radiance.
+              Nihi Studio crafts timeless, modern everyday jewelry designed for effortless elegance and thoughtful gifting.
             </p>
             <div className="flex items-center gap-3 text-xs text-gray-300">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>BIS Certified • Hallmarked Purity Guarantee</span>
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>7-Day Returns • Express Insured Shipping</span>
+            </div>
+            <div className="space-y-1.5 text-xs text-gray-400 pt-1">
+              <p className="flex items-center gap-2">
+                <Clock className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                <span>Support: {SITE_CONFIG.supportHours}</span>
+              </p>
+              <p className="flex items-center gap-2">
+                <MessageCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <a
+                  href={getWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white transition-colors"
+                >
+                  WhatsApp: {SITE_CONFIG.whatsappDisplay}
+                </a>
+              </p>
             </div>
           </div>
 
@@ -105,29 +123,30 @@ export default function Footer() {
           <div className="space-y-3">
             <h4 className="text-xs font-bold text-white uppercase tracking-wider">Customer Care</h4>
             <ul className="space-y-2">
-              <li><Link href="/contact" className="hover:text-white transition-colors">Track Your Order</Link></li>
-              <li><Link href="/contact" className="hover:text-white transition-colors">Easy 30-Day Returns</Link></li>
-              <li><Link href="/contact" className="hover:text-white transition-colors">6-Month Warranty Claim</Link></li>
+              <li><Link href="/track-order" className="hover:text-white transition-colors">Track Your Order</Link></li>
+              <li><Link href="/shipping-policy" className="hover:text-white transition-colors">Shipping Policy</Link></li>
+              <li><Link href="/returns-policy" className="hover:text-white transition-colors">7-Day Returns</Link></li>
               <li>
                 <button
                   onClick={() => setIsSizeModalOpen(true)}
-                  className="hover:text-white transition-colors text-left"
+                  className="hover:text-white transition-colors text-left cursor-pointer"
                 >
                   Find My Ring Size
                 </button>
               </li>
-              <li><Link href="/contact" className="hover:text-white transition-colors">Jewelry Care Guide</Link></li>
+              <li><Link href="/contact" className="hover:text-white transition-colors">Contact Concierge</Link></li>
             </ul>
           </div>
 
           {/* Legal & Compliance */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Legal & Privacy</h4>
+            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Legal &amp; Privacy</h4>
             <ul className="space-y-2">
               <li><Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy (DPDP)</Link></li>
-              <li><Link href="/terms" className="hover:text-white transition-colors">Terms of Service</Link></li>
+              <li><Link href="/terms" className="hover:text-white transition-colors">Terms &amp; Conditions</Link></li>
+              <li><Link href="/shipping-policy" className="hover:text-white transition-colors">Shipping &amp; Delivery</Link></li>
+              <li><Link href="/returns-policy" className="hover:text-white transition-colors">Return &amp; Refund Policy</Link></li>
               <li><Link href="/privacy#grievance" className="hover:text-white transition-colors">Grievance Redressal</Link></li>
-              <li><Link href="/about" className="hover:text-white transition-colors">BIS 925 Certification</Link></li>
             </ul>
           </div>
         </div>

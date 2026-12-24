@@ -3,34 +3,48 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, X, ArrowRight, Sparkles } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { PRODUCTS } from '@/lib/mock-data';
+import { Product } from '@/lib/types';
 import Link from 'next/link';
 import Image from 'next/image';
 
-const POPULAR_SEARCHES = ['Solitaire Ring', 'Heart Pendant', 'Tennis Bracelet', 'Gold Huggies', 'Silver 925', 'Men\'s Signet'];
+const POPULAR_SEARCHES = ['Solitaire Ring', 'Heart Pendant', 'Tennis Bracelet', 'Gold Huggies', 'Beads Chain', 'Men\'s Signet'];
 
 export default function SearchModal() {
   const { isSearchOpen, setIsSearchOpen, currency } = useStore();
   const [query, setQuery] = useState('');
-  const [products, setProducts] = useState<any[]>(PRODUCTS);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (isSearchOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-      document.body.style.overflow = 'hidden';
-
-      fetch('/api/products')
-        .then((res) => res.json())
-        .then((data) => {
-          if (Array.isArray(data.products) && data.products.length > 0) {
-            setProducts(data.products);
-          }
-        })
-        .catch((err) => console.error('Failed to fetch search catalog:', err));
-    } else {
+    if (!isSearchOpen) {
       document.body.style.overflow = 'unset';
+      return;
     }
+
+    let cancelled = false;
+    setTimeout(() => inputRef.current?.focus(), 50);
+    document.body.style.overflow = 'hidden';
+
+    Promise.resolve()
+      .then(() => {
+        if (!cancelled) setIsLoading(true);
+        return fetch('/api/products', { cache: 'no-store' });
+      })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.products)) {
+          setProducts(data.products);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isSearchOpen]);
 
   if (!isSearchOpen) return null;
@@ -62,7 +76,7 @@ export default function SearchModal() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search rings, necklaces, 925 silver, diamond bracelets..."
+            placeholder="Search rings, chains, necklaces, bracelets..."
             className="w-full text-base sm:text-lg text-gray-900 placeholder-gray-400 bg-transparent outline-none font-normal"
           />
           {query && (
@@ -99,6 +113,10 @@ export default function SearchModal() {
                   </button>
                 ))}
               </div>
+            </div>
+          ) : isLoading ? (
+            <div className="py-10 text-center text-xs text-gray-400">
+              Searching live catalog...
             </div>
           ) : filteredProducts.length > 0 ? (
             <div className="space-y-3">

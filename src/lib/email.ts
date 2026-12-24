@@ -7,10 +7,14 @@ import { CartItem, CustomerAddress } from './types';
  */
 
 function getTransporter() {
-  const smtpUser = process.env.SMTP_USER || 'care@nihistudio.com';
-  const smtpPass = process.env.SMTP_PASS || 'nihiStudio@123';
+  const smtpUser = process.env.SMTP_USER || '';
+  const smtpPass = process.env.SMTP_PASS || '';
   const smtpHost = process.env.SMTP_HOST || 'smtp.hostinger.com';
   const smtpPort = parseInt(process.env.SMTP_PORT || '465', 10);
+
+  if (!smtpUser || !smtpPass) {
+    return null;
+  }
 
   return nodemailer.createTransport({
     host: smtpHost,
@@ -19,9 +23,6 @@ function getTransporter() {
     auth: {
       user: smtpUser,
       pass: smtpPass,
-    },
-    tls: {
-      rejectUnauthorized: false,
     },
   });
 }
@@ -37,6 +38,9 @@ export async function sendRealEmail(
   try {
     const smtpUser = process.env.SMTP_USER || 'care@nihistudio.com';
     const transporter = getTransporter();
+    if (!transporter) {
+      return { success: false, message: 'SMTP credentials not configured in environment.' };
+    }
     const greeting = userName ? `Hello ${userName},` : 'Hello,';
 
     const mailOptions = {
@@ -91,7 +95,7 @@ export async function sendRealEmail(
                   <tr>
                     <td style="background-color: #FAF7F5; padding: 20px 30px; text-align: center; border-top: 1px solid #EFE9E6;">
                       <p style="margin: 0 0 4px 0; font-size: 11px; font-weight: 600; color: #555555;">
-                        925 Sterling Silver & Lab-Grown Diamonds
+                        Everyday Fine Jewelry
                       </p>
                       <p style="margin: 0; font-size: 10px; color: #999999;">
                         © 2026 Nihi Studio (nihistudio.com). All rights reserved.
@@ -125,6 +129,9 @@ export async function sendWelcomeEmail(
   try {
     const smtpUser = process.env.SMTP_USER || 'care@nihistudio.com';
     const transporter = getTransporter();
+    if (!transporter) {
+      return { success: false, message: 'SMTP credentials not configured in environment.' };
+    }
 
     const mailOptions = {
       from: `"Nihi Studio" <${smtpUser}>`,
@@ -165,12 +172,12 @@ export async function sendWelcomeEmail(
                         <table width="100%" border="0" cellspacing="0" cellpadding="0">
                           <tr>
                             <td style="padding: 6px 0; font-size: 13px; color: #444;">
-                              ✨ <strong>Official BIS 925 Hallmark</strong> stamped on every piece
+                              🔄 <strong>7-Day Returns</strong> on eligible unused items
                             </td>
                           </tr>
                           <tr>
                             <td style="padding: 6px 0; font-size: 13px; color: #444;">
-                              🛡️ <strong>6-Month Anti-Tarnish & Plating Warranty</strong>
+                              💬 <strong>Dedicated Support:</strong> 10 AM – 8 PM, 7 days a week
                             </td>
                           </tr>
                           <tr>
@@ -225,6 +232,8 @@ export async function sendOrderConfirmationEmail(params: {
   shippingAddress: CustomerAddress;
   total: number;
   subtotal: number;
+  discount?: number;
+  couponCode?: string;
   shippingCost: number;
   currency: string;
   paymentMethod: string;
@@ -232,6 +241,9 @@ export async function sendOrderConfirmationEmail(params: {
   try {
     const smtpUser = process.env.SMTP_USER || 'care@nihistudio.com';
     const transporter = getTransporter();
+    if (!transporter) {
+      return { success: false, message: 'SMTP credentials not configured in environment.' };
+    }
 
     const currencySymbol = params.currency === 'INR' ? '₹' : '$';
     const isCod = params.paymentMethod?.toLowerCase().includes('cod') || params.paymentMethod?.toLowerCase().includes('cash');
@@ -293,7 +305,7 @@ export async function sendOrderConfirmationEmail(params: {
                         Thank You, ${params.customerName}!
                       </h2>
                       <p style="font-size: 13px; color: #666666; margin: 0;">
-                        Your order <strong style="color: #1A1818; font-family: monospace;">#${params.orderId}</strong> has been received and is being prepared with our master jewellers for hallmarking and velvet packaging.
+                        Your order <strong style="color: #1A1818; font-family: monospace;">#${params.orderId}</strong> has been received and is being carefully inspected and velvet-packed for dispatch.
                       </p>
 
                       ${
@@ -335,6 +347,16 @@ export async function sendOrderConfirmationEmail(params: {
                           <td style="padding: 4px 0; font-size: 12px; color: #666;">Subtotal:</td>
                           <td align="right" style="padding: 4px 0; font-size: 12px; color: #1A1818;">${currencySymbol}${params.subtotal.toLocaleString('en-IN')}</td>
                         </tr>
+                        ${
+                          params.discount && params.discount > 0
+                            ? `
+                        <tr>
+                          <td style="padding: 4px 0; font-size: 12px; color: #C94D6A; font-weight: 600;">Discount${params.couponCode ? ` (${params.couponCode})` : ''}:</td>
+                          <td align="right" style="padding: 4px 0; font-size: 12px; color: #C94D6A; font-weight: 600;">-${currencySymbol}${params.discount.toLocaleString('en-IN')}</td>
+                        </tr>
+                        `
+                            : ''
+                        }
                         <tr>
                           <td style="padding: 4px 0; font-size: 12px; color: #666;">Insured Express Shipping:</td>
                           <td align="right" style="padding: 4px 0; font-size: 12px; color: #22C55E; font-weight: 600;">
@@ -376,7 +398,7 @@ export async function sendOrderConfirmationEmail(params: {
                     </td>
                   </tr>
 
-                  <!-- Delivery Timeline & Hallmark Guarantee -->
+                  <!-- Delivery Timeline -->
                   <tr>
                     <td style="padding: 0 35px 30px 35px;">
                       <div style="border-left: 3px solid #E9708A; padding-left: 15px;">
@@ -384,7 +406,7 @@ export async function sendOrderConfirmationEmail(params: {
                           🚚 Estimated Dispatch: Within 24–48 Business Hours
                         </p>
                         <p style="font-size: 11px; color: #777777; margin: 0;">
-                          Your jewelry will be securely shipped with tamper-evident seal, BIS 925 Authenticity Certificate, and Velvet Gift Box.
+                          Your jewelry will be securely shipped with tamper-evident seal and velvet gift box packaging. 7-day returns available on eligible orders.
                         </p>
                       </div>
                     </td>

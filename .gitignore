@@ -44,3 +44,4 @@ next-env.d.ts
 
 # local data
 .user_store.json
+.user_cart_store.json

@@ -36,12 +36,6 @@ export async function POST(request: Request) {
     // Dispatch real email via Hostinger SMTP
     const emailResult = await sendRealEmail(email, otp, name);
 
-    console.log(
-      `[NIHI STUDIO OTP] Sent email OTP to: ${email} | Result: ${
-        emailResult.success ? 'Delivered' : emailResult.message
-      }`
-    );
-
     const response = NextResponse.json({
       success: true,
       message: `A 6-digit verification code has been sent to ${email}`,
@@ -60,9 +54,9 @@ export async function POST(request: Request) {
     });
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { error: error.message || 'Failed to dispatch verification email.' },
+      { error: error instanceof Error ? error.message : 'Failed to dispatch verification email.' },
       { status: 500 }
     );
   }

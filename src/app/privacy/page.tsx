@@ -31,14 +31,14 @@ export default function PrivacyPolicyPage() {
             <Lock className="w-5 h-5 text-[#D4AF37]" /> Your Data Privacy Guarantees under DPDP Act 2023
           </h2>
           <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-            At <strong>Nihi Studio</strong>, we process your personal data solely for legitimate purposes related to fine jewelry purchases, authentic BIS hallmarking certification, insured delivery dispatch, and post-purchase warranties. We do not sell, rent, or trade your personal data.
+            At <strong>Nihi Studio</strong>, we process your personal data solely for legitimate purposes related to jewelry orders, customer care, insured delivery dispatch, and 7-day returns support. We do not sell, rent, or trade your personal data.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             <div className="p-4 rounded-2xl bg-[#FAF7F5] border border-gray-100 space-y-1">
               <p className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
                 <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> Purpose Limitation
               </p>
-              <p className="text-[11px] text-gray-500">Collected exclusively for order fulfillment and verified warranty tracking.</p>
+              <p className="text-[11px] text-gray-500">Collected exclusively for order fulfillment and customer support.</p>
             </div>
             <div className="p-4 rounded-2xl bg-[#FAF7F5] border border-gray-100 space-y-1">
               <p className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
@@ -67,7 +67,7 @@ export default function PrivacyPolicyPage() {
           <ul className="space-y-2 text-xs sm:text-sm text-gray-600 list-disc pl-5">
             <li><strong>Identity & Contact Data</strong>: Full name, verified email address, contact telephone number.</li>
             <li><strong>Shipping & Delivery Data</strong>: Street address, city, state, postal PIN code, and landmark for courier partner dispatch (Blue Dart, Delhivery, Shiprocket, DHL).</li>
-            <li><strong>Order & Warranty Data</strong>: Jewelry specifications, ring sizes, personalized engraving messages, BIS hallmark certificates, and invoice numbers.</li>
+            <li><strong>Order &amp; Support Data</strong>: Jewelry specifications, ring sizes, personalized engraving messages, and invoice numbers.</li>
             <li><strong>Payment Transaction Data</strong>: We <em>never</em> store your card numbers or UPI PINs. All online payments are processed through RBI-authorized, PCI-DSS Level 1 compliant gateways (Razorpay). We only receive transaction confirmation status and transaction IDs.</li>
           </ul>
         </div>
@@ -84,7 +84,7 @@ export default function PrivacyPolicyPage() {
           <div className="space-y-2 text-xs sm:text-sm text-gray-600">
             <p>1. <strong>Fulfillment & Delivery</strong>: Dispatching your certified fine jewelry orders with tracking notifications.</p>
             <p>2. <strong>Authentication & Security</strong>: Verifying your identity through secure 6-digit Email OTPs.</p>
-            <p>3. <strong>Warranty & Authenticity Services</strong>: Validating your 6-month anti-tarnish and BIS 925 hallmarking claims.</p>
+            <p>3. <strong>Returns &amp; Customer Care</strong>: Supporting your 7-day returns and order inquiries.</p>
             <p>4. <strong>Legal & Tax Compliance</strong>: Generating GST tax invoices and regulatory shipping documentation.</p>
           </div>
         </div>

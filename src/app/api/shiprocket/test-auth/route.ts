@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { getShiprocketToken, checkPincodeServiceability } from '@/lib/shiprocket';
 
 export async function GET() {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
   try {
     const token = await getShiprocketToken();
     if (!token) {
@@ -27,10 +30,10 @@ export async function GET() {
       pickupPincode: process.env.SHIPROCKET_PICKUP_PINCODE || '500046',
       sampleServiceabilityCheck: serviceability,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json({
       status: 'error',
-      error: error.message,
+      error: error instanceof Error ? error.message : 'Shiprocket check failed',
     }, { status: 500 });
   }
 }

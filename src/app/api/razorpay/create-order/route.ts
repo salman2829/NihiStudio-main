@@ -1,10 +1,23 @@
 import { NextResponse } from 'next/server';
 import { createRazorpayOrder } from '@/lib/razorpay';
+import { validateCartStock } from '@/lib/woocommerce';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { amountINR, receipt = 'rcpt_nihi' } = body;
+    const { amountINR, receipt = 'rcpt_nihi', items } = body;
+
+    if (Array.isArray(items) && items.length > 0) {
+      const stockCheck = await validateCartStock(items);
+      if (!stockCheck.ok) {
+        return NextResponse.json(
+          { error: stockCheck.issues[0]?.reason || 'One or more items in your cart are out of stock.', stockIssues: stockCheck.issues },
+          { status: 409 }
+        );
+      }
+    }
 
     if (!amountINR || amountINR <= 0) {
       return NextResponse.json(

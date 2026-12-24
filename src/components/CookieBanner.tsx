@@ -46,7 +46,7 @@ export default function CookieBanner() {
         </div>
 
         <p className="text-[11px] text-gray-300 leading-relaxed">
-          Nihi Studio values your privacy. In accordance with the <strong>DPDP Act 2023</strong>, we process your personal data strictly for jewelry orders, certified BIS hallmarking, and insured courier delivery.
+          Nihi Studio values your privacy. In accordance with the <strong>DPDP Act 2023</strong>, we process your personal data strictly for jewelry orders, customer care, and insured courier delivery.
         </p>
 
         <div className="flex items-center justify-between gap-3 pt-1">

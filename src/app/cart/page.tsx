@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -10,12 +10,12 @@ import {
   Minus,
   ArrowRight,
   ShieldCheck,
-  Tag,
-  Check,
   Gift,
   Truck,
 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
+import CouponBox from '@/components/CouponBox';
+import { SITE_CONFIG } from '@/config/site';
 
 export default function CartPage() {
   const {
@@ -23,47 +23,87 @@ export default function CartPage() {
     removeFromCart,
     updateQuantity,
     getCartTotal,
+    getDiscountTotal,
+    appliedCoupon,
+    storeSettings,
     currency,
+    user,
+    authChecked,
+    isCartLoading,
+    setIsAuthModalOpen,
   } = useStore();
 
-  const [couponCode, setCouponCode] = useState('');
-  const [discountPercent, setDiscountPercent] = useState(0);
-  const [couponMessage, setCouponMessage] = useState<string | null>(null);
-
+  const activeCart = user ? cart : [];
   const totals = getCartTotal();
+  const discounts = getDiscountTotal();
   const subtotal = currency === 'INR' ? totals.inr : totals.usd;
-  const discountAmount = Math.round((subtotal * discountPercent) / 100);
-  const finalTotal = Math.max(0, subtotal - discountAmount);
+  const discountAmount = currency === 'INR' ? discounts.inr : discounts.usd;
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount);
 
-  const threshold = currency === 'INR' ? 999 : 15;
-  const progress = Math.min(100, Math.round((finalTotal / threshold) * 100));
-  const remaining = Math.max(0, threshold - finalTotal);
-
-  const handleApplyCoupon = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (couponCode.toUpperCase() === 'FIRSTNIHI' || couponCode.toUpperCase() === 'NIHI10') {
-      setDiscountPercent(10);
-      setCouponMessage('🎉 Coupon FIRSTNIHI applied! You saved 10%.');
-    } else {
-      setCouponMessage('Invalid coupon code. Try FIRSTNIHI.');
-    }
-  };
+  const shippingRule = currency === 'USD' ? storeSettings?.shipping.US : storeSettings?.shipping.IN;
+  const threshold =
+    shippingRule?.freeThreshold !== undefined && shippingRule.freeThreshold !== null
+      ? shippingRule.freeThreshold
+      : currency === 'INR'
+      ? SITE_CONFIG.shipping.freeThresholdINR
+      : SITE_CONFIG.shipping.freeThresholdUSD;
+  const flatShipping =
+    shippingRule?.flatRate ?? (currency === 'INR' ? SITE_CONFIG.shipping.flatRateINR : SITE_CONFIG.shipping.flatRateUSD);
+  const qualifiesFreeShipping =
+    Boolean(appliedCoupon?.freeShipping) ||
+    discountedSubtotal >= threshold;
+  const shippingCost = qualifiesFreeShipping ? 0 : flatShipping;
+  const finalTotal = discountedSubtotal + shippingCost;
+  const progress = appliedCoupon?.freeShipping || threshold === 0
+    ? 100
+    : Math.min(100, Math.round((discountedSubtotal / threshold) * 100));
+  const remaining = appliedCoupon?.freeShipping ? 0 : Math.max(0, threshold - discountedSubtotal);
 
   return (
     <div className="bg-[#FAF7F5]/40 min-h-screen py-8 sm:py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <h1 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900 mb-6">
-          Your Shopping Box ({cart.reduce((t, i) => t + i.quantity, 0)})
+          Your Shopping Box ({activeCart.reduce((t, i) => t + i.quantity, 0)})
         </h1>
 
-        {cart.length === 0 ? (
+        {!authChecked || isCartLoading ? (
+          <div className="bg-white rounded-3xl p-12 text-center border border-[#EFE9E6] shadow-sm max-w-lg mx-auto space-y-3">
+            <div className="w-7 h-7 border-2 border-[#E9708A] border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-xs text-gray-500">Loading your shopping box...</p>
+          </div>
+        ) : !user ? (
+          <div className="bg-white rounded-3xl p-12 text-center border border-[#EFE9E6] shadow-sm max-w-lg mx-auto space-y-4">
+            <div className="w-16 h-16 rounded-full bg-[#FDF0F3] flex items-center justify-center mx-auto text-[#E9708A]">
+              <ShoppingBag className="w-8 h-8 stroke-1" />
+            </div>
+            <h2 className="text-xl font-serif text-gray-900 font-semibold">Sign in to view your shopping box</h2>
+            <p className="text-xs text-gray-500">
+              Sign in or create an account to add pieces and keep them saved in your cart until you remove them.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsAuthModalOpen(true, 'login')}
+                className="inline-flex items-center gap-2 px-8 py-3 bg-[#1A1818] hover:bg-black text-white text-xs font-semibold uppercase tracking-wider rounded-xl transition-all shadow-md cursor-pointer"
+              >
+                Sign In / Register <ArrowRight className="w-4 h-4" />
+              </button>
+              <Link
+                href="/shop"
+                className="text-xs font-semibold text-[#E9708A] hover:underline"
+              >
+                Browse Shop
+              </Link>
+            </div>
+          </div>
+        ) : activeCart.length === 0 ? (
           <div className="bg-white rounded-3xl p-12 text-center border border-[#EFE9E6] shadow-sm max-w-lg mx-auto space-y-4">
             <div className="w-16 h-16 rounded-full bg-[#FAF7F5] flex items-center justify-center mx-auto text-gray-400">
               <ShoppingBag className="w-8 h-8 stroke-1 text-gray-300" />
             </div>
             <h2 className="text-xl font-serif text-gray-900 font-semibold">Your jewelry box is empty</h2>
             <p className="text-xs text-gray-500">
-              Explore our everyday 925 hallmarked fine jewelry collections crafted for timeless sparkle.
+              Explore our everyday fine jewelry collections crafted for timeless sparkle.
             </p>
             <Link
               href="/shop"
@@ -81,7 +121,7 @@ export default function CartPage() {
                 <div className="flex items-center justify-between text-xs font-medium text-gray-800">
                   <div className="flex items-center gap-1.5">
                     <Truck className="w-4 h-4 text-[#E9708A]" />
-                    {remaining === 0 ? (
+                    {qualifiesFreeShipping ? (
                       <span className="text-[#C94D6A] font-bold">
                         🎉 Free Express Delivery Unlocked!
                       </span>
@@ -107,7 +147,7 @@ export default function CartPage() {
 
               {/* Items Card */}
               <div className="bg-white rounded-3xl p-6 border border-[#EFE9E6] shadow-xs divide-y divide-gray-100">
-                {cart.map((item) => {
+                {activeCart.map((item) => {
                   const itemPrice = currency === 'INR' ? item.priceINR : item.priceUSD;
                   const giftWrapCost = item.giftWrap ? (currency === 'INR' ? 199 : 3) : 0;
                   const itemTotal = (itemPrice + giftWrapCost) * item.quantity;
@@ -147,6 +187,7 @@ export default function CartPage() {
                         <div className="flex items-center border border-gray-200 rounded-lg bg-[#FAF7F5]">
                           <button
                             onClick={() => updateQuantity(item.id, -1)}
+                            aria-label="Decrease quantity"
                             className="p-1.5 text-gray-500 hover:text-gray-900"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -154,7 +195,9 @@ export default function CartPage() {
                           <span className="px-3 text-xs font-bold text-gray-900">{item.quantity}</span>
                           <button
                             onClick={() => updateQuantity(item.id, 1)}
-                            className="p-1.5 text-gray-500 hover:text-gray-900"
+                            disabled={typeof item.maxStock === 'number' && item.quantity >= item.maxStock}
+                            aria-label="Increase quantity"
+                            className="p-1.5 text-gray-500 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>
@@ -185,32 +228,8 @@ export default function CartPage() {
                   Order Summary
                 </h3>
 
-                {/* Coupon Code Field */}
-                <form onSubmit={handleApplyCoupon} className="space-y-1.5">
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <Tag className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={couponCode}
-                        onChange={(e) => setCouponCode(e.target.value)}
-                        placeholder="Coupon (e.g. FIRSTNIHI)"
-                        className="w-full pl-8 pr-2 py-2 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs uppercase font-mono focus:outline-none focus:border-[#E9708A]"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      className="px-4 py-2 bg-[#1A1818] text-white text-xs font-semibold uppercase rounded-xl hover:bg-black transition-colors"
-                    >
-                      Apply
-                    </button>
-                  </div>
-                  {couponMessage && (
-                    <p className={`text-xs font-medium ${discountPercent > 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-                      {couponMessage}
-                    </p>
-                  )}
-                </form>
+                {/* Real-time WooCommerce Coupon Code Field */}
+                <CouponBox />
 
                 {/* Breakdown */}
                 <div className="space-y-2 text-xs text-gray-600 pt-2 border-t border-gray-100">
@@ -220,15 +239,15 @@ export default function CartPage() {
                       {currency === 'INR' ? `₹${subtotal.toLocaleString('en-IN')}` : `$${subtotal}`}
                     </span>
                   </div>
-                  {discountPercent > 0 && (
+                  {discountAmount > 0 && appliedCoupon && (
                     <div className="flex items-center justify-between text-[#C94D6A] font-semibold">
-                      <span>Discount (10% Off)</span>
+                      <span>Discount ({appliedCoupon.code})</span>
                       <span>-{currency === 'INR' ? `₹${discountAmount.toLocaleString('en-IN')}` : `$${discountAmount}`}</span>
                     </div>
                   )}
                   <div className="flex items-center justify-between text-emerald-700">
                     <span>Express Insured Shipping</span>
-                    <span>{remaining === 0 ? 'FREE' : currency === 'INR' ? '₹99' : '$5'}</span>
+                    <span>{shippingCost === 0 ? 'FREE' : currency === 'INR' ? `₹${shippingCost}` : `$${shippingCost}`}</span>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-sm font-bold text-gray-900">
                     <span>Total Amount</span>

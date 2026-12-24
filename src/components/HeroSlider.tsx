@@ -119,7 +119,7 @@ export default function HeroSlider() {
         </div>
       </section>
 
-      {/* Luxury Trust & Hallmark Features Bar */}
+      {/* Luxury Trust Features Bar */}
       <div className="bg-[#FAF7F5] border-b border-[#EFE9E6] py-4 sm:py-5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 text-center md:text-left">
@@ -128,8 +128,8 @@ export default function HeroSlider() {
                 <Award className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs font-bold text-gray-900 uppercase tracking-wider">BIS 925 Hallmarked</p>
-                <p className="text-[11px] text-gray-500">100% Certified Pure Silver</p>
+                <p className="text-xs font-bold text-gray-900 uppercase tracking-wider">Curated Craft</p>
+                <p className="text-[11px] text-gray-500">Made for Everyday Wear</p>
               </div>
             </div>
 
@@ -138,8 +138,8 @@ export default function HeroSlider() {
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs font-bold text-gray-900 uppercase tracking-wider">6-Month Warranty</p>
-                <p className="text-[11px] text-gray-500">Anti-Tarnish & Plating Coverage</p>
+                <p className="text-xs font-bold text-gray-900 uppercase tracking-wider">7-Day Returns</p>
+                <p className="text-[11px] text-gray-500">Easy Return Policy</p>
               </div>
             </div>
 

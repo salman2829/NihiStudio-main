@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Heart, Star, ShoppingBag, Check, Award } from 'lucide-react';
+import { Heart, Star, ShoppingBag, Check } from 'lucide-react';
 import { Product } from '@/lib/types';
 import { useStore } from '@/store/useStore';
 
@@ -18,6 +18,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   const [isAdded, setIsAdded] = useState(false);
 
   const selectedVariant = product.variants[selectedVariantIndex] || product.variants[0];
+  const isOutOfStock = !selectedVariant.inStock;
   const isWishlisted = isInWishlist(product.id);
 
   // Price calculations
@@ -33,12 +34,14 @@ export default function ProductCard({ product }: ProductCardProps) {
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (isOutOfStock) return;
 
-    addToCart({
+    const added = addToCart({
       productId: product.id,
       productName: product.name,
       slug: product.slug,
       variantId: selectedVariant.id,
+      variationId: selectedVariant.variationId,
       variantName: selectedVariant.name,
       image: selectedVariant.images[0] || product.featuredImage,
       size: product.hasSizes && product.availableSizes ? product.availableSizes[0] : undefined,
@@ -46,8 +49,10 @@ export default function ProductCard({ product }: ProductCardProps) {
       priceINR: selectedVariant.priceINR,
       priceUSD: selectedVariant.priceUSD,
       quantity: 1,
+      maxStock: selectedVariant.manageStock ? selectedVariant.stockQuantity : null,
     });
 
+    if (!added) return;
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 2000);
   };
@@ -72,14 +77,20 @@ export default function ProductCard({ product }: ProductCardProps) {
               src={currentImage}
               alt={product.name}
               fill
+              loading="lazy"
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className="object-cover transition-transform duration-700 group-hover:scale-108"
+              className={`object-cover transition-transform duration-700 group-hover:scale-108 ${isOutOfStock ? 'opacity-70 grayscale-[20%]' : ''}`}
             />
           </Link>
 
           {/* Badges */}
           <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10 pointer-events-none">
-            {product.badge && (
+            {isOutOfStock && (
+              <span className="px-2.5 py-1 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest rounded-md bg-gray-800/90 text-white shadow-xs">
+                Out of Stock
+              </span>
+            )}
+            {!isOutOfStock && product.badge && (
               <span className={`px-2.5 py-1 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest rounded-md text-white shadow-xs ${
                 product.badge === 'Bestseller' ? 'bg-[#1A1818]' :
                 product.badge === 'New Arrival' ? 'bg-[#E9708A]' :
@@ -108,23 +119,22 @@ export default function ProductCard({ product }: ProductCardProps) {
             />
           </button>
 
-          {/* Hallmark Badge */}
-          <div className="absolute bottom-2.5 left-2.5 z-10 pointer-events-none flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-white text-[9px] font-semibold">
-            <Award className="w-3 h-3 text-[#D4AF37]" />
-            <span>925 BIS</span>
-          </div>
-
           {/* Quick Add Overlay on Hover */}
           <div className="absolute inset-x-3 bottom-3 z-20 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
             <button
               onClick={handleQuickAdd}
+              disabled={isOutOfStock}
               className={`w-full py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-xl transition-all ${
-                isAdded
+                isOutOfStock
+                  ? 'bg-gray-400 text-white cursor-not-allowed'
+                  : isAdded
                   ? 'bg-emerald-600 text-white'
-                  : 'bg-[#1A1818] hover:bg-black text-white active:scale-95'
+                  : 'bg-[#1A1818] hover:bg-black text-white active:scale-95 cursor-pointer'
               }`}
             >
-              {isAdded ? (
+              {isOutOfStock ? (
+                <span>Out of Stock</span>
+              ) : isAdded ? (
                 <>
                   <Check className="w-4 h-4" /> Added to Box
                 </>
@@ -165,7 +175,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         {/* Product Title & Metal Details */}
         <Link href={`/product/${product.slug}`} className="block px-1">
           <p className="text-[10px] sm:text-[11px] uppercase tracking-widest text-[#D4AF37] font-bold truncate">
-            {product.metal || '925 Pure Silver'}
+            {product.metal || 'Everyday Jewelry'}
           </p>
           <h3 className="text-xs sm:text-sm font-semibold text-gray-900 line-clamp-1 group-hover:text-[#E9708A] transition-colors mt-0.5">
             {product.name}
@@ -188,11 +198,24 @@ export default function ProductCard({ product }: ProductCardProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 bg-[#FAF7F5] px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold text-gray-700">
-          <Star className="w-3 h-3 fill-[#D4AF37] text-[#D4AF37]" />
-          <span>{product.rating}</span>
-          <span className="text-gray-400 text-[9px]">({product.reviewCount})</span>
-        </div>
+        {product.rating > 0 && product.reviewCount > 0 ? (
+          <div className="flex items-center gap-1 bg-[#FAF7F5] px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold text-gray-700">
+            <Star className="w-3 h-3 fill-[#D4AF37] text-[#D4AF37]" />
+            <span>{product.rating}</span>
+            <span className="text-gray-400 text-[9px]">({product.reviewCount})</span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-0.5 text-gray-300" title="Customer reviews coming soon">
+            {[...Array(5)].map((_, i) => (
+              <Star key={i} className="w-2.5 h-2.5 stroke-gray-300" />
+            ))}
+          </div>
+        )}
+        {!isOutOfStock && selectedVariant.manageStock && typeof selectedVariant.stockQuantity === 'number' && selectedVariant.stockQuantity <= 3 && (
+          <span className="text-[10px] font-semibold text-amber-700">
+            Only {selectedVariant.stockQuantity} left
+          </span>
+        )}
       </div>
     </div>
   );

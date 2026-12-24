@@ -204,7 +204,6 @@ export async function createShiprocketOrder(params: CreateShiprocketOrderParams)
       return { success: false, error: data.message || 'Failed to create order in Shiprocket', raw: data };
     }
 
-    console.log(`[Shiprocket] Order created successfully! Shiprocket Order ID: ${data.order_id}, Shipment ID: ${data.shipment_id}`);
     return {
       success: true,
       shiprocketOrderId: data.order_id,

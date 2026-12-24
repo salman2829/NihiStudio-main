@@ -1,148 +1,221 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Mail, Phone, Clock, MessageSquare, Check, HelpCircle, ChevronDown } from 'lucide-react';
+import {
+  Mail,
+  Phone,
+  Clock,
+  MessageCircle,
+  Check,
+  HelpCircle,
+  ChevronDown,
+  AlertCircle,
+} from 'lucide-react';
+import { SITE_CONFIG, getWhatsAppUrl } from '@/config/site';
 
 const FAQS = [
   {
-    q: 'How do I claim my 6-Month Anti-Tarnish Plating Warranty?',
-    a: 'Every Nihi Studio product is covered under our complimentary 6-month replating guarantee. If your jewelry shows any discoloration or tarnishing within 6 months, simply message our concierge with your Order ID and photo. We arrange a free doorstep pickup, replate it with genuine rhodium/gold, and return it within 7 days.',
+    q: 'What is your return policy?',
+    a: 'We offer 7-day returns on eligible unused items in their original condition and packaging. To request a return, please reach out to our team with your Order ID within 7 days of delivery.',
   },
   {
-    q: 'What is your return & exchange policy?',
-    a: 'We offer a 30-day hassle-free doorstep return and exchange on all standard items. Products must be in original condition with tags and authenticity cards intact.',
+    q: 'What are your customer support timings?',
+    a: `Our support team is available ${SITE_CONFIG.supportHours} via WhatsApp and email.`,
   },
   {
-    q: 'Is custom engraving really permanent and free?',
-    a: 'Yes! Custom engraving is executed with high-precision fiber lasers into the metal substrate and will never fade or scratch off. It is 100% complimentary on all eligible designs.',
+    q: 'Is custom engraving available?',
+    a: 'Yes! Custom engraving is available on eligible designs. Please note that personalized items are made to order — reach out to our team on WhatsApp before ordering if you have sizing or text questions.',
   },
   {
     q: 'How long does express shipping take?',
-    a: 'All orders are dispatched within 24 hours in tamper-evident velvet gift boxes. Deliveries across major Indian cities (Bengaluru, Mumbai, Delhi, Hyderabad) take 2–3 business days. US and international deliveries take 4–7 business days.',
+    a: 'Ready-to-ship orders are dispatched within 24–48 business hours in velvet gift boxes. Deliveries across major Indian cities take 2–4 business days; other Indian locations take 4–6 business days. US and international deliveries take 5–8 business days.',
   },
 ];
 
-export default function ContactPage() {
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    orderId: '',
-    subject: 'order-tracking',
-    message: '',
-  });
+const INITIAL_FORM = {
+  name: '',
+  email: '',
+  orderId: '',
+  subject: 'product-inquiry',
+  message: '',
+};
 
-  const [submitted, setSubmitted] = useState(false);
+export default function ContactPage() {
+  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [error, setError] = useState<string | null>(null);
+  const [submittedName, setSubmittedName] = useState<string | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setError(null);
+
+    const name = formData.name.trim();
+    const email = formData.email.trim();
+    const message = formData.message.trim();
+
+    if (name.length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError('Please enter a valid email address so we can reply.');
+      return;
+    }
+    if (message.length < 10) {
+      setError('Please include a short message (at least 10 characters).');
+      return;
+    }
+
+    setSubmittedName(name);
+  };
+
+  const handleReset = () => {
+    setFormData(INITIAL_FORM);
+    setError(null);
+    setSubmittedName(null);
   };
 
   return (
     <div className="bg-[#FAF7F5]/40 min-h-screen py-10 sm:py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="text-center max-w-2xl mx-auto mb-12">
+        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
           <span className="text-xs font-bold uppercase tracking-widest text-[#E9708A]">
-            Client Concierge & Care
+            Client Concierge &amp; Care
           </span>
           <h1 className="text-3xl sm:text-4xl font-serif font-semibold text-gray-900 mt-1">
             We&apos;re Here to Assist You
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-2">
-            Have questions about styling, order status, custom sizing, or warranty claims? Our concierge team is available 7 days a week.
+            Have questions about styling, order status, custom sizing, or 7-day returns? Reach us {SITE_CONFIG.supportHours}.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
           {/* Left: Contact Form */}
           <div className="lg:col-span-7 bg-white p-6 sm:p-10 rounded-3xl border border-[#EFE9E6] shadow-xs">
-            {submitted ? (
+            {submittedName ? (
               <div className="py-12 text-center space-y-4">
                 <div className="w-16 h-16 rounded-full bg-[#FDF0F3] text-[#E9708A] flex items-center justify-center mx-auto">
                   <Check className="w-8 h-8" />
                 </div>
-                <h3 className="text-xl font-serif font-bold text-gray-900">Message Received</h3>
+                <h2 className="text-xl font-serif font-bold text-gray-900">Message Received</h2>
                 <p className="text-xs sm:text-sm text-gray-600 max-w-md mx-auto">
-                  Thank you, {formData.name}. Our jewelry concierge has received your request and will respond within 4 hours.
+                  Thank you, {submittedName}. Your inquiry has been noted — for the fastest response, you can also chat with us directly on WhatsApp ({SITE_CONFIG.supportHours}).
                 </p>
-                <button
-                  onClick={() => setSubmitted(false)}
-                  className="mt-4 px-6 py-2.5 bg-[#1A1818] text-white text-xs font-semibold uppercase rounded-xl hover:bg-black transition-colors"
-                >
-                  Send Another Message
-                </button>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                  <a
+                    href={getWhatsAppUrl()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" /> Chat with us on WhatsApp
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="w-full sm:w-auto px-6 py-3 bg-[#1A1818] text-white text-xs font-semibold uppercase tracking-wider rounded-xl hover:bg-black transition-colors cursor-pointer"
+                  >
+                    Send Another Message
+                  </button>
+                </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 <h2 className="text-base font-serif font-bold text-gray-900 pb-2 border-b border-gray-100">
-                  Send a Message to Our Concierge
+                  Send a Message to Our Team
                 </h2>
+
+                {error && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                    <span>{error}</span>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-medium text-gray-700 block mb-1">Your Full Name *</label>
+                    <label htmlFor="contact-name" className="text-xs font-medium text-gray-700 block mb-1">
+                      Your Full Name <span className="text-rose-500">*</span>
+                    </label>
                     <input
+                      id="contact-name"
                       type="text"
                       required
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       placeholder="Ananya Sharma"
-                      className="w-full px-3.5 py-2.5 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-[#E9708A]"
+                      className="w-full px-3.5 py-2.5 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#E9708A] focus:bg-white transition-colors"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-gray-700 block mb-1">Email Address *</label>
+                    <label htmlFor="contact-email" className="text-xs font-medium text-gray-700 block mb-1">
+                      Email Address <span className="text-rose-500">*</span>
+                    </label>
                     <input
+                      id="contact-email"
                       type="email"
                       required
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="ananya@example.com"
-                      className="w-full px-3.5 py-2.5 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-[#E9708A]"
+                      className="w-full px-3.5 py-2.5 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#E9708A] focus:bg-white transition-colors"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-gray-700 block mb-1">Order ID (if applicable)</label>
+                    <label htmlFor="contact-order-id" className="text-xs font-medium text-gray-700 block mb-1">
+                      Order ID (if applicable)
+                    </label>
                     <input
+                      id="contact-order-id"
                       type="text"
                       value={formData.orderId}
                       onChange={(e) => setFormData({ ...formData, orderId: e.target.value })}
-                      placeholder="NIHI-104928"
-                      className="w-full px-3.5 py-2.5 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-[#E9708A]"
+                      placeholder="e.g. #45"
+                      className="w-full px-3.5 py-2.5 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#E9708A] focus:bg-white transition-colors"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-gray-700 block mb-1">Inquiry Type *</label>
+                    <label htmlFor="contact-subject" className="text-xs font-medium text-gray-700 block mb-1">
+                      Inquiry Type <span className="text-rose-500">*</span>
+                    </label>
                     <select
+                      id="contact-subject"
                       value={formData.subject}
                       onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-[#E9708A]"
+                      className="w-full px-3.5 py-2.5 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#E9708A] focus:bg-white transition-colors"
                     >
-                      <option value="order-tracking">Order Tracking & Dispatch</option>
-                      <option value="warranty-claim">6-Month Warranty & Replating</option>
-                      <option value="custom-engraving">Custom Engraving & Bespoke Sizing</option>
-                      <option value="returns">30-Day Returns & Exchanges</option>
+                      <option value="product-inquiry">Product Inquiry &amp; Styling</option>
+                      <option value="order-tracking">Order Tracking &amp; Dispatch</option>
+                      <option value="custom-engraving">Custom Requests &amp; Gifting</option>
+                      <option value="returns">7-Day Returns</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-gray-700 block mb-1">Your Message *</label>
+                  <label htmlFor="contact-message" className="text-xs font-medium text-gray-700 block mb-1">
+                    Your Message <span className="text-rose-500">*</span>
+                  </label>
                   <textarea
+                    id="contact-message"
                     rows={4}
                     required
                     value={formData.message}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                    placeholder="Describe how our stylists or support team can assist you..."
-                    className="w-full px-3.5 py-2.5 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-[#E9708A]"
+                    placeholder="Tell us how our team can help you..."
+                    className="w-full px-3.5 py-2.5 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#E9708A] focus:bg-white transition-colors"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full py-3.5 bg-[#1A1818] hover:bg-black text-white text-xs font-bold uppercase tracking-widest rounded-xl transition-all shadow-md"
+                  className="w-full py-3.5 bg-[#1A1818] hover:bg-black text-white text-xs font-bold uppercase tracking-widest rounded-xl transition-all shadow-md cursor-pointer"
                 >
                   Submit Inquiry
                 </button>
@@ -159,29 +232,45 @@ export default function ContactPage() {
               </h3>
 
               <div className="space-y-3 text-xs text-gray-700">
-                <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#FAF7F5]">
-                  <MessageSquare className="w-5 h-5 text-emerald-600" />
+                <a
+                  href={`tel:+${SITE_CONFIG.whatsappNumber}`}
+                  className="flex items-center gap-3 p-3 rounded-2xl bg-[#FAF7F5] hover:bg-[#FDF0F3]/60 transition-colors"
+                >
+                  <Phone className="w-5 h-5 text-emerald-600 shrink-0" />
                   <div>
-                    <span className="font-semibold block text-gray-900">WhatsApp Concierge</span>
-                    <span className="text-gray-500">+91 91234 56789 (10 AM – 8 PM IST)</span>
+                    <span className="font-semibold block text-gray-900">Phone &amp; WhatsApp</span>
+                    <span className="text-gray-600">{SITE_CONFIG.whatsappDisplay}</span>
                   </div>
-                </div>
+                </a>
 
-                <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#FAF7F5]">
-                  <Mail className="w-5 h-5 text-[#E9708A]" />
+                <a
+                  href={`mailto:${SITE_CONFIG.supportEmail}`}
+                  className="flex items-center gap-3 p-3 rounded-2xl bg-[#FAF7F5] hover:bg-[#FDF0F3]/60 transition-colors"
+                >
+                  <Mail className="w-5 h-5 text-[#E9708A] shrink-0" />
                   <div>
                     <span className="font-semibold block text-gray-900">Email Support</span>
-                    <span className="text-gray-500">care@nihistudio.com</span>
+                    <span className="text-gray-600 break-all">{SITE_CONFIG.supportEmail}</span>
+                  </div>
+                </a>
+
+                <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#FAF7F5]">
+                  <Clock className="w-5 h-5 text-[#D4AF37] shrink-0" />
+                  <div>
+                    <span className="font-semibold block text-gray-900">Support Hours</span>
+                    <span className="text-gray-600">{SITE_CONFIG.supportHours}</span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#FAF7F5]">
-                  <Clock className="w-5 h-5 text-[#D4AF37]" />
-                  <div>
-                    <span className="font-semibold block text-gray-900">Working Hours</span>
-                    <span className="text-gray-500">Monday to Sunday, 9:00 AM – 9:00 PM IST</span>
-                  </div>
-                </div>
+                <a
+                  href={getWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-2xl flex items-center justify-center gap-2 shadow-md transition-all"
+                >
+                  <MessageCircle className="w-5 h-5 shrink-0" />
+                  <span>Chat with us on WhatsApp</span>
+                </a>
               </div>
             </div>
 
@@ -195,8 +284,10 @@ export default function ContactPage() {
                 {FAQS.map((faq, idx) => (
                   <div key={idx} className="border border-gray-100 rounded-xl overflow-hidden">
                     <button
+                      type="button"
                       onClick={() => setOpenFaqIndex(openFaqIndex === idx ? null : idx)}
-                      className="w-full p-3 bg-[#FAF7F5] flex items-center justify-between text-left text-xs font-semibold text-gray-900"
+                      aria-expanded={openFaqIndex === idx}
+                      className="w-full p-3 bg-[#FAF7F5] flex items-center justify-between gap-2 text-left text-xs font-semibold text-gray-900 cursor-pointer"
                     >
                       <span>{faq.q}</span>
                       <ChevronDown
@@ -206,7 +297,7 @@ export default function ContactPage() {
                       />
                     </button>
                     {openFaqIndex === idx && (
-                      <div className="p-3 bg-white text-xs text-gray-600 leading-relaxed font-light">
+                      <div className="p-3 bg-white text-xs text-gray-600 leading-relaxed">
                         {faq.a}
                       </div>
                     )}

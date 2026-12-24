@@ -15,13 +15,15 @@ import {
   Gift,
   Home,
   Building2,
-  MapPin,
   Edit3,
   Check,
-  PlusCircle,
   Phone,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
+import CouponBox from '@/components/CouponBox';
+import { SITE_CONFIG } from '@/config/site';
 
 declare global {
   interface Window {
@@ -79,7 +81,7 @@ const INDIAN_STATES = [
 ];
 
 export default function CheckoutPage() {
-  const { cart, clearCart, getCartTotal, currency, user, savedAddress, setSavedAddress, setIsAuthModalOpen } = useStore();
+  const { cart, clearCart, getCartTotal, getDiscountTotal, appliedCoupon, storeSettings, currency, user, authChecked, isCartLoading, savedAddress, setSavedAddress, setIsAuthModalOpen } = useStore();
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -131,15 +133,36 @@ export default function CheckoutPage() {
         city: user.shipping?.city || prev.city,
         state: user.shipping?.state || prev.state,
       }));
+    } else if (!user) {
+      setFormData({
+        firstName: '',
+        lastName: '',
+        email: '',
+        phone: '',
+        alternatePhone: '',
+        pincode: '',
+        houseNo: '',
+        streetAddress: '',
+        landmark: '',
+        city: '',
+        state: 'Telangana',
+        addressType: 'Home',
+        saveAddress: true,
+        paymentMethod: currency === 'INR' ? 'upi' : 'stripe',
+      });
     }
-  }, [user, savedAddress]);
+  }, [user, savedAddress, currency]);
 
   const [isProcessing, setIsProcessing] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const isSubmittingRef = React.useRef(false);
   const [orderComplete, setOrderComplete] = useState(false);
   const [orderId, setOrderId] = useState('');
   const [confirmedSummary, setConfirmedSummary] = useState<{
     total: number;
     subtotal: number;
+    discount: number;
+    couponCode?: string;
     shippingCost: number;
     items: typeof cart;
     isCod: boolean;
@@ -149,10 +172,34 @@ export default function CheckoutPage() {
   } | null>(null);
 
   const totals = getCartTotal();
+  const discounts = getDiscountTotal();
   const subtotal = currency === 'INR' ? totals.inr : totals.usd;
-  const isFreeShipping = subtotal >= (currency === 'INR' ? 999 : 15) || subtotal <= 5;
-  const shippingCost = isFreeShipping ? 0 : currency === 'INR' ? 99 : 5;
-  const grandTotal = subtotal + shippingCost;
+  const discountAmount = currency === 'INR' ? discounts.inr : discounts.usd;
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+
+  const shippingRule = currency === 'USD' ? storeSettings?.shipping.US : storeSettings?.shipping.IN;
+  const freeThreshold =
+    shippingRule?.freeThreshold !== undefined && shippingRule.freeThreshold !== null
+      ? shippingRule.freeThreshold
+      : currency === 'INR'
+      ? SITE_CONFIG.shipping.freeThresholdINR
+      : SITE_CONFIG.shipping.freeThresholdUSD;
+  const flatShipping =
+    shippingRule?.flatRate ?? (currency === 'INR' ? SITE_CONFIG.shipping.flatRateINR : SITE_CONFIG.shipping.flatRateUSD);
+  const isFreeShipping =
+    Boolean(appliedCoupon?.freeShipping) ||
+    discountedSubtotal >= freeThreshold;
+  const shippingCost = isFreeShipping ? 0 : flatShipping;
+
+  // Dynamic tax calculation synced from WooCommerce Tax Settings
+  const taxRatePercent = storeSettings?.tax.enabled
+    ? currency === 'USD'
+      ? storeSettings.tax.usRatePercent
+      : storeSettings.tax.inRatePercent
+    : 0;
+  const taxExclusive = Boolean(storeSettings?.tax.enabled && !storeSettings?.tax.pricesIncludeTax && taxRatePercent > 0);
+  const taxAmount = taxExclusive ? Math.round((discountedSubtotal * taxRatePercent) / 100) : 0;
+  const grandTotal = discountedSubtotal + shippingCost + taxAmount;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target as HTMLInputElement;
@@ -165,13 +212,37 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current) return;
+    setCheckoutError(null);
 
-    // Flipkart-style Authentication Guard
+    // Authentication Guard
     if (!user) {
       setIsAuthModalOpen(true, 'login');
       return;
     }
 
+    // Validate email, phone, and postal code (India vs US)
+    const emailTrim = formData.email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+      setCheckoutError('Please enter a valid email address for order confirmation.');
+      return;
+    }
+    const phoneDigits = formData.phone.replace(/\D/g, '');
+    if (phoneDigits.length !== 10) {
+      setCheckoutError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    const zipTrim = formData.pincode.trim();
+    if (currency === 'INR' && !/^\d{6}$/.test(zipTrim)) {
+      setCheckoutError('Please enter a valid 6-digit Indian PIN code.');
+      return;
+    }
+    if (currency === 'USD' && !/^\d{5}(-\d{4})?$/.test(zipTrim)) {
+      setCheckoutError('Please enter a valid 5-digit US ZIP code.');
+      return;
+    }
+
+    isSubmittingRef.current = true;
     setIsProcessing(true);
 
     const fullAddressLine1 = `${formData.houseNo ? `${formData.houseNo}, ` : ''}${formData.streetAddress}`.trim();
@@ -208,6 +279,8 @@ export default function CheckoutPage() {
       items: cart,
       shippingAddress: shippingAddressPayload,
       subtotal,
+      discount: discountAmount,
+      couponCode: appliedCoupon?.code || undefined,
       shippingCost,
       total: grandTotal,
       currency,
@@ -218,6 +291,8 @@ export default function CheckoutPage() {
     const summarySnapshot = {
       total: grandTotal,
       subtotal,
+      discount: discountAmount,
+      couponCode: appliedCoupon?.code || undefined,
       shippingCost,
       items: [...cart],
       isCod: formData.paymentMethod === 'cod',
@@ -226,8 +301,8 @@ export default function CheckoutPage() {
       address: finalFormattedAddress,
     };
 
-    // Razorpay Flow for INR online payments (UPI, Cards, Netbanking)
-    if (currency === 'INR' && formData.paymentMethod !== 'cod') {
+    // Razorpay Flow for INR online payments (UPI, Cards, Netbanking) when payable amount > 0
+    if (currency === 'INR' && formData.paymentMethod !== 'cod' && grandTotal > 0) {
       try {
         const orderRes = await fetch('/api/razorpay/create-order', {
           method: 'POST',
@@ -235,10 +310,17 @@ export default function CheckoutPage() {
           body: JSON.stringify({
             amountINR: grandTotal,
             receipt: `rcpt_${Date.now()}`,
+            items: cart,
           }),
         });
 
         const orderData = await orderRes.json();
+        if (!orderRes.ok) {
+          isSubmittingRef.current = false;
+          setIsProcessing(false);
+          setCheckoutError(orderData.error || 'Unable to start payment. Please check your cart items and try again.');
+          return;
+        }
         const isLoaded = await loadRazorpayScript();
 
         if (isLoaded && window.Razorpay && orderData.key && orderData.key !== 'rzp_test_simulated') {
@@ -247,8 +329,8 @@ export default function CheckoutPage() {
             amount: orderData.amount,
             currency: orderData.currency || 'INR',
             name: 'NIHI STUDIO',
-            description: 'Everyday Fine Jewelry - 925 Pure Silver & Diamonds',
-            image: 'https://nihistudio.com/wp-content/uploads/2026/09/DJBE12797-1024x1024-1.jpg',
+            description: 'Everyday Fine Jewelry',
+            image: 'https://www.nihistudio.com/logo.png',
             order_id: orderData.orderId,
             prefill: {
               name: `${formData.firstName} ${formData.lastName}`,
@@ -272,8 +354,19 @@ export default function CheckoutPage() {
                 });
 
                 const verifyData = await verifyRes.json();
-                setOrderId(verifyData.orderId || `NIHI-${Math.floor(100000 + Math.random() * 900000)}`);
+                if (!verifyRes.ok || !verifyData.success) {
+                  setCheckoutError(
+                    verifyData.error ||
+                      'Payment was received, but we could not verify the order. Please contact care@nihistudio.com with your payment ID.'
+                  );
+                  isSubmittingRef.current = false;
+                  setIsProcessing(false);
+                  return;
+                }
+
+                setOrderId(verifyData.orderId);
                 setConfirmedSummary(summarySnapshot);
+                isSubmittingRef.current = false;
                 setIsProcessing(false);
                 setOrderComplete(true);
                 clearCart();
@@ -285,26 +378,38 @@ export default function CheckoutPage() {
                   colors: ['#E9708A', '#D4AF37', '#FAF7F5', '#1A1818'],
                 });
               } catch {
-                setOrderId(`NIHI-${Math.floor(100000 + Math.random() * 900000)}`);
-                setConfirmedSummary(summarySnapshot);
+                setCheckoutError(
+                  'Network error while confirming your payment. Please check your email or contact care@nihistudio.com before retrying.'
+                );
+                isSubmittingRef.current = false;
                 setIsProcessing(false);
-                setOrderComplete(true);
-                clearCart();
               }
             },
             modal: {
               ondismiss: function () {
+                isSubmittingRef.current = false;
                 setIsProcessing(false);
+                setCheckoutError('Payment was cancelled before completion. Your cart items are safely saved — you can retry whenever ready.');
               },
             },
           };
 
           const razorpayInstance = new window.Razorpay(options);
+          razorpayInstance.on('payment.failed', function (resp: any) {
+            isSubmittingRef.current = false;
+            setIsProcessing(false);
+            const reason = resp?.error?.description || 'Your payment could not be completed.';
+            setCheckoutError(`Payment failed: ${reason} Please try again or choose Cash on Delivery.`);
+          });
           razorpayInstance.open();
           return;
         }
       } catch (err) {
         console.warn('Razorpay checkout initialization note:', err);
+        isSubmittingRef.current = false;
+        setIsProcessing(false);
+        setCheckoutError('Unable to launch the payment gateway right now. Please try again or choose Cash on Delivery.');
+        return;
       }
     }
 
@@ -317,9 +422,16 @@ export default function CheckoutPage() {
       });
 
       const data = await res.json();
-      const confirmedId = data.orderId || `NIHI-${Math.floor(100000 + Math.random() * 900000)}`;
-      setOrderId(confirmedId);
+      if (!res.ok || !data.success || !data.orderId) {
+        setCheckoutError(data.error || 'Could not place your order right now. Please try again.');
+        isSubmittingRef.current = false;
+        setIsProcessing(false);
+        return;
+      }
+
+      setOrderId(data.orderId);
       setConfirmedSummary(summarySnapshot);
+      isSubmittingRef.current = false;
       setIsProcessing(false);
       setOrderComplete(true);
       clearCart();
@@ -331,12 +443,9 @@ export default function CheckoutPage() {
         colors: ['#E9708A', '#D4AF37', '#FAF7F5', '#1A1818'],
       });
     } catch {
-      const fallbackId = `NIHI-${Math.floor(100000 + Math.random() * 900000)}`;
-      setOrderId(fallbackId);
-      setConfirmedSummary(summarySnapshot);
+      isSubmittingRef.current = false;
       setIsProcessing(false);
-      setOrderComplete(true);
-      clearCart();
+      setCheckoutError('Network error while placing your order. Please check your connection and try again.');
     }
   };
 
@@ -358,7 +467,7 @@ export default function CheckoutPage() {
               Thank You, {formData.firstName || 'Valued Patron'}!
             </h1>
             <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
-              Your order <strong className="text-gray-900 font-mono">#{orderId}</strong> has been received and sent to our master jewellers for hallmarking and velvet packaging.
+              Your order <strong className="text-gray-900 font-mono">#{orderId}</strong> has been received and is being carefully inspected and velvet-packed for dispatch.
             </p>
           </div>
 
@@ -405,6 +514,16 @@ export default function CheckoutPage() {
                 {confirmedSummary?.address || `${formData.city}, ${formData.pincode}`}
               </span>
             </div>
+            {confirmedSummary && confirmedSummary.discount > 0 && confirmedSummary.couponCode && (
+              <div className="flex justify-between text-[#C94D6A] font-semibold">
+                <span>Coupon Applied ({confirmedSummary.couponCode}):</span>
+                <span>
+                  -{currency === 'INR'
+                    ? `₹${confirmedSummary.discount.toLocaleString('en-IN')}`
+                    : `$${confirmedSummary.discount}`}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between items-center pt-2.5 border-t border-gray-200/60">
               <div>
                 <span className="text-gray-600 font-medium block">
@@ -426,10 +545,16 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          <div className="pt-2">
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              href="/track-order"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-[#FAF7F5] hover:bg-[#FDF0F3] text-[#1A1818] border border-[#EFE9E6] text-xs font-semibold uppercase tracking-widest rounded-xl transition-all"
+            >
+              Track Order
+            </Link>
             <Link
               href="/"
-              className="inline-flex items-center gap-2 px-8 py-3.5 bg-[#1A1818] hover:bg-black text-white text-xs font-semibold uppercase tracking-widest rounded-xl transition-all shadow-md"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-[#1A1818] hover:bg-black text-white text-xs font-semibold uppercase tracking-widest rounded-xl transition-all shadow-md"
             >
               Continue Shopping <ArrowRight className="w-4 h-4" />
             </Link>
@@ -439,37 +564,51 @@ export default function CheckoutPage() {
     );
   }
 
-  if (cart.length === 0) {
+  const activeCart = user ? cart : [];
+  if (!authChecked || isCartLoading) {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center p-4 text-center space-y-3">
+        <div className="w-7 h-7 border-2 border-[#E9708A] border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs text-gray-500">Loading your saved cart...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center p-4 text-center">
+        <Lock className="w-12 h-12 text-[#E9708A] mb-3" />
+        <h2 className="text-xl font-serif font-semibold text-gray-900">Sign in to proceed to checkout</h2>
+        <p className="text-xs text-gray-500 mt-1 mb-5 max-w-sm">
+          Sign in or create an account to view your saved jewelry box and complete your order securely.
+        </p>
+        <button
+          type="button"
+          onClick={() => setIsAuthModalOpen(true, 'login')}
+          className="px-7 py-3 bg-[#1A1818] hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-md mb-3 cursor-pointer"
+        >
+          Sign In / Register
+        </button>
+        <Link href="/shop" className="text-xs font-bold text-gray-500 uppercase tracking-wider hover:underline">
+          Or Browse Shop Collection
+        </Link>
+      </div>
+    );
+  }
+
+  if (activeCart.length === 0) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-4 text-center">
         <ShoppingBag className="w-12 h-12 text-gray-300 mb-3" />
         <h2 className="text-xl font-serif font-semibold text-gray-800">Your shopping box is empty</h2>
         <p className="text-xs text-gray-500 mt-1 mb-5 max-w-sm">
-          Want to test the live Razorpay payment gateway right now? Click below to load the ₹1 test product.
+          Explore our everyday jewelry collections to add pieces to your order.
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            const { addToCart } = useStore.getState();
-            addToCart({
-              productId: 'nihi-test-1',
-              productName: '₹1 Live Payment Verification Item',
-              slug: 'nihi-test-verification-item',
-              variantId: 'var-test-1',
-              variantName: 'Test Sample',
-              priceINR: 1,
-              priceUSD: 1,
-              quantity: 1,
-              giftWrap: false,
-              image: 'https://images.unsplash.com/photo-1605100804763-247f67b3557e?q=80&w=600&auto=format&fit=crop',
-            });
-          }}
-          className="px-6 py-3 bg-[#E9708A] hover:bg-[#d45d77] text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-md mb-3"
+        <Link
+          href="/shop"
+          className="px-7 py-3 bg-[#1A1818] hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-md"
         >
-          ⚡ Add ₹1 Test Product & Pay Now
-        </button>
-        <Link href="/shop" className="text-xs font-bold text-gray-500 uppercase tracking-wider hover:underline">
-          Or Browse Shop Collection
+          Browse Shop Collection
         </Link>
       </div>
     );
@@ -698,17 +837,17 @@ export default function CheckoutPage() {
                   <div className="pt-2 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label className="text-xs font-medium text-gray-700 block mb-1">
-                        Pincode <span className="text-red-500">*</span>
+                        {currency === 'USD' ? 'ZIP Code' : 'Pincode'} <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="text"
                         name="pincode"
                         required
-                        maxLength={6}
-                        pattern="[0-9]{6}"
+                        maxLength={currency === 'USD' ? 10 : 6}
+                        pattern={currency === 'USD' ? '[0-9]{5}(-[0-9]{4})?' : '[0-9]{6}'}
                         value={formData.pincode}
                         onChange={handleInputChange}
-                        placeholder="e.g. 500046"
+                        placeholder={currency === 'USD' ? 'e.g. 10001' : 'e.g. 500046'}
                         className="w-full px-3.5 py-2.5 bg-[#FAF7F5] border border-gray-200 rounded-xl text-xs text-gray-900 focus:outline-none focus:border-[#E9708A] focus:bg-white transition-all font-mono"
                       />
                     </div>
@@ -865,7 +1004,7 @@ export default function CheckoutPage() {
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-full bg-[#1A1818] text-white text-xs font-bold flex items-center justify-center">
-                    2
+                    3
                   </div>
                   <h2 className="text-sm font-bold uppercase tracking-wider text-gray-900">
                     Payment Gateway & Options
@@ -1012,6 +1151,11 @@ export default function CheckoutPage() {
                 ))}
               </div>
 
+              {/* Coupon Code Selector */}
+              <div className="pt-3 border-t border-gray-100">
+                <CouponBox />
+              </div>
+
               {/* Totals Breakdown */}
               <div className="space-y-2 text-xs text-gray-600 pt-3 border-t border-gray-100">
                 <div className="flex justify-between">
@@ -1020,30 +1164,64 @@ export default function CheckoutPage() {
                     {currency === 'INR' ? `₹${subtotal.toLocaleString('en-IN')}` : `$${subtotal}`}
                   </span>
                 </div>
+                {discountAmount > 0 && appliedCoupon && (
+                  <div className="flex justify-between text-[#C94D6A] font-semibold">
+                    <span>Coupon ({appliedCoupon.code})</span>
+                    <span>
+                      -{currency === 'INR' ? `₹${discountAmount.toLocaleString('en-IN')}` : `$${discountAmount}`}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between text-emerald-700">
-                  <span>Insured Express Shipping</span>
-                  <span>{isFreeShipping ? 'FREE' : currency === 'INR' ? '₹99' : '$5'}</span>
+                  <span>{shippingRule?.label || 'Insured Express Shipping'}</span>
+                  <span>{isFreeShipping ? 'FREE' : currency === 'INR' ? `₹${shippingCost}` : `$${shippingCost}`}</span>
                 </div>
+                {taxAmount > 0 && (
+                  <div className="flex justify-between text-gray-600">
+                    <span>{storeSettings?.tax.label || 'Tax'} ({taxRatePercent}%)</span>
+                    <span className="font-semibold text-gray-900">
+                      {currency === 'INR' ? `₹${taxAmount.toLocaleString('en-IN')}` : `$${taxAmount}`}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between pt-2 border-t border-gray-100 text-sm font-bold text-gray-900">
                   <span>Total Payable</span>
                   <span className="text-base text-[#E9708A]">
                     {currency === 'INR' ? `₹${grandTotal.toLocaleString('en-IN')}` : `$${grandTotal}`}
                   </span>
                 </div>
+                <p className="text-[11px] text-gray-400">
+                  {taxExclusive
+                    ? `${storeSettings?.tax.label || 'Tax'} (${taxRatePercent}%) calculated live from store settings.`
+                    : `Inclusive of all applicable taxes (${SITE_CONFIG.shipping.gstRatePercent}% GST on fine jewelry in India).`}
+                </p>
               </div>
+
+              {checkoutError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium flex items-start gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span>{checkoutError}</span>
+                </div>
+              )}
 
               {/* Submit CTA */}
               <button
                 type="submit"
                 disabled={isProcessing}
-                className={`w-full py-4 text-white text-xs sm:text-sm font-semibold uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-70 cursor-pointer ${
+                className={`w-full py-4 text-white text-xs sm:text-sm font-semibold uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer ${
                   !user
                     ? 'bg-[#E9708A] hover:bg-[#d45d77]'
                     : 'bg-[#1A1818] hover:bg-black'
                 }`}
               >
                 {isProcessing ? (
-                  <span>Processing Secure Payment...</span>
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Processing Secure Payment...</span>
+                  </>
                 ) : !user ? (
                   <>
                     <Lock className="w-4 h-4" /> ⚡ Sign In / Register to Place Order
@@ -1057,7 +1235,7 @@ export default function CheckoutPage() {
 
               <div className="flex items-center justify-center gap-2 text-[11px] text-gray-500 pt-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>BIS Hallmarked • 30-Day Money Back Guarantee</span>
+                <span>Express Insured Shipping • 7-Day Returns</span>
               </div>
             </div>
           </div>

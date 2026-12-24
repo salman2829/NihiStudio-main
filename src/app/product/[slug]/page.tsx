@@ -20,7 +20,6 @@ import {
   ChevronDown,
   Info,
 } from 'lucide-react';
-import { PRODUCTS } from '@/lib/mock-data';
 import { Product } from '@/lib/types';
 import { useStore } from '@/store/useStore';
 
@@ -29,27 +28,39 @@ export default function ProductDetailPage() {
   const rawSlug = params?.slug;
   const slug = Array.isArray(rawSlug) ? rawSlug[0] : rawSlug || '';
 
-  const [product, setProduct] = useState<Product | null>(() => PRODUCTS.find((p) => p.slug === slug || p.id === slug) || null);
+  const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   React.useEffect(() => {
     if (!slug) return;
+    let active = true;
     async function fetchProduct() {
+      setLoading(true);
+      setLoadError(null);
       try {
-        const res = await fetch(`/api/products/${slug}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.product) {
-            setProduct(data.product);
-          }
+        const res = await fetch(`/api/products/${encodeURIComponent(slug)}`, { cache: 'no-store' });
+        if (res.status === 404) {
+          if (active) setProduct(null);
+          return;
         }
-      } catch (err) {
-        console.error('Failed to fetch product by slug:', err);
+        if (!res.ok) {
+          throw new Error('Failed to load product');
+        }
+        const data = await res.json();
+        if (active && data.product) {
+          setProduct(data.product);
+        }
+      } catch {
+        if (active) setLoadError('Unable to load product details right now. Please refresh.');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
-    fetchProduct();
+    void fetchProduct();
+    return () => {
+      active = false;
+    };
   }, [slug]);
 
   const {
@@ -85,8 +96,31 @@ export default function ProductDetailPage() {
   if (!product) {
     if (loading) {
       return (
-        <div className="min-h-[60vh] flex items-center justify-center py-20 text-gray-400 text-sm">
-          Loading product details...
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 animate-pulse">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+            <div className="lg:col-span-5 aspect-square bg-[#FAF7F5] rounded-3xl" />
+            <div className="lg:col-span-7 space-y-4 py-4">
+              <div className="h-4 w-32 bg-[#FAF7F5] rounded" />
+              <div className="h-9 w-3/4 bg-[#FAF7F5] rounded-xl" />
+              <div className="h-5 w-1/2 bg-[#FAF7F5] rounded" />
+              <div className="h-24 w-full bg-[#FAF7F5] rounded-2xl mt-4" />
+              <div className="h-14 w-full bg-[#FAF7F5] rounded-2xl" />
+            </div>
+          </div>
+        </div>
+      );
+    }
+    if (loadError) {
+      return (
+        <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 text-center space-y-4">
+          <p className="text-lg font-serif font-semibold text-gray-900">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-6 py-2.5 bg-[#1A1818] text-white text-xs font-semibold uppercase tracking-wider rounded-xl cursor-pointer"
+          >
+            Retry
+          </button>
         </div>
       );
     }
@@ -94,6 +128,7 @@ export default function ProductDetailPage() {
   }
 
   const selectedVariant = product.variants?.[selectedVariantIndex] || product.variants?.[0];
+  const isOutOfStock = !selectedVariant?.inStock;
   const images = (selectedVariant?.images && selectedVariant.images.length > 0) ? selectedVariant.images : [product.featuredImage];
   const currentImage = images[selectedImageIndex] || images[0];
 
@@ -124,21 +159,41 @@ export default function ProductDetailPage() {
     setZoomStyle({ display: 'none' });
   };
 
-  const handlePincodeCheck = (e: React.FormEvent) => {
+  const handlePincodeCheck = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pincode.trim().length >= 5) {
-      setPincodeStatus(`✨ Express Delivery by ${new Date(Date.now() + 3 * 86400000).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} (Free Shipping)`);
+    const cleaned = pincode.trim();
+    if (/^\d{6}$/.test(cleaned)) {
+      setPincodeStatus('Checking courier serviceability...');
+      try {
+        const res = await fetch(`/api/shiprocket/check-serviceability?pincode=${encodeURIComponent(cleaned)}`);
+        const data = await res.json();
+        if (res.ok && data.serviceable) {
+          setPincodeStatus(`Express Delivery available (${data.estimatedDeliveryDays || '3–5 business days'}) • Insured shipping`);
+          return;
+        }
+        if (data.serviceable === false && data.message) {
+          setPincodeStatus(data.message);
+          return;
+        }
+      } catch {
+        // Fallback estimate on transient API failure
+      }
+      setPincodeStatus(`Express Delivery estimated within 3–5 business days.`);
+    } else if (/^\d{5}(-\d{4})?$/.test(cleaned)) {
+      setPincodeStatus('International US Express Delivery available (estimated 5–8 business days).');
     } else {
-      setPincodeStatus('Please enter a valid 6-digit PIN code / ZIP code.');
+      setPincodeStatus('Please enter a valid 6-digit Indian PIN code or 5-digit US ZIP code.');
     }
   };
 
-  const handleAddToCart = () => {
-    addToCart({
+  const handleAddToCart = (): boolean => {
+    if (isOutOfStock) return false;
+    const added = addToCart({
       productId: product.id,
       productName: product.name,
       slug: product.slug,
       variantId: selectedVariant.id,
+      variationId: selectedVariant.variationId,
       variantName: selectedVariant.name,
       image: currentImage,
       size: product.hasSizes ? selectedSize : undefined,
@@ -147,10 +202,13 @@ export default function ProductDetailPage() {
       priceINR: selectedVariant.priceINR,
       priceUSD: selectedVariant.priceUSD,
       quantity: 1,
+      maxStock: selectedVariant.manageStock ? selectedVariant.stockQuantity : null,
     });
 
+    if (!added) return false;
     setIsAddedToCart(true);
     setTimeout(() => setIsAddedToCart(false), 2500);
+    return true;
   };
 
   const openSizeGuide = () => {
@@ -232,14 +290,20 @@ export default function ProductDetailPage() {
 
               {/* Badges */}
               <div className="absolute top-4 left-4 flex flex-col gap-1.5 z-20">
-                {product.badge && (
+                {isOutOfStock ? (
+                  <span className="px-3 py-1 text-xs font-bold uppercase tracking-wider bg-gray-800 text-white rounded-md shadow-sm">
+                    Out of Stock
+                  </span>
+                ) : product.badge ? (
                   <span className="px-3 py-1 text-xs font-bold uppercase tracking-wider bg-[#1A1818] text-white rounded-md shadow-sm">
                     {product.badge}
                   </span>
+                ) : null}
+                {product.hallmark && (
+                  <span className="px-2.5 py-0.5 text-[11px] font-bold bg-[#FAF7F5] text-[#D4AF37] border border-amber-200 rounded-md">
+                    {product.hallmark}
+                  </span>
                 )}
-                <span className="px-2.5 py-0.5 text-[11px] font-bold bg-[#FAF7F5] text-[#D4AF37] border border-amber-200 rounded-md">
-                  {product.hallmark}
-                </span>
               </div>
             </div>
           </div>
@@ -263,15 +327,26 @@ export default function ProductDetailPage() {
               <p className="text-xs sm:text-sm text-gray-500">{product.subtitle}</p>
 
               {/* Rating pill */}
-              <div className="flex items-center gap-2 pt-1">
-                <div className="flex items-center gap-1 bg-[#FAF7F5] px-2 py-1 rounded-md text-xs font-bold text-gray-800 border border-gray-200">
-                  <Star className="w-3.5 h-3.5 fill-[#D4AF37] text-[#D4AF37]" />
-                  <span>{product.rating}</span>
+              {product.rating > 0 && product.reviewCount > 0 ? (
+                <div className="flex items-center gap-2 pt-1">
+                  <div className="flex items-center gap-1 bg-[#FAF7F5] px-2 py-1 rounded-md text-xs font-bold text-gray-800 border border-gray-200">
+                    <Star className="w-3.5 h-3.5 fill-[#D4AF37] text-[#D4AF37]" />
+                    <span>{product.rating}</span>
+                  </div>
+                  <span className="text-xs text-gray-500 underline font-medium">
+                    {product.reviewCount} Customer Reviews
+                  </span>
                 </div>
-                <span className="text-xs text-gray-500 underline font-medium">
-                  {product.reviewCount} Verified Customer Reviews
-                </span>
-              </div>
+              ) : (
+                <div className="flex items-center gap-2 pt-1">
+                  <div className="flex items-center gap-0.5">
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} className="w-3.5 h-3.5 stroke-gray-300 text-gray-300" />
+                    ))}
+                  </div>
+                  <span className="text-xs text-gray-500">Customer reviews coming soon</span>
+                </div>
+              )}
             </div>
 
             {/* Price Box */}
@@ -292,7 +367,7 @@ export default function ProductDetailPage() {
                 )}
               </div>
               <p className="text-[11px] text-gray-500">
-                Inclusive of all taxes & BIS Hallmarking charges. Free doorstep insured delivery.
+                Inclusive of all applicable taxes. Express insured delivery across India &amp; US.
               </p>
             </div>
 
@@ -302,9 +377,17 @@ export default function ProductDetailPage() {
                 <span className="font-bold uppercase tracking-wider text-gray-700">
                   Color / Finish: <strong className="text-gray-900">{selectedVariant.name}</strong>
                 </span>
-                <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                  <Check className="w-3 h-3" /> In Stock & Ready to Ship
-                </span>
+                {isOutOfStock ? (
+                  <span className="text-rose-700 font-semibold">Out of Stock</span>
+                ) : selectedVariant.manageStock && typeof selectedVariant.stockQuantity === 'number' && selectedVariant.stockQuantity <= 5 ? (
+                  <span className="text-amber-700 font-semibold flex items-center gap-1">
+                    <Check className="w-3 h-3" /> Only {selectedVariant.stockQuantity} left in stock
+                  </span>
+                ) : (
+                  <span className="text-emerald-700 font-semibold flex items-center gap-1">
+                    <Check className="w-3 h-3" /> In Stock &amp; Ready to Ship
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-3">
@@ -440,13 +523,18 @@ export default function ProductDetailPage() {
             <div className="space-y-2.5 pt-2">
               <button
                 onClick={handleAddToCart}
+                disabled={isOutOfStock}
                 className={`w-full py-4 px-6 rounded-2xl text-xs sm:text-sm font-semibold uppercase tracking-widest flex items-center justify-center gap-2 shadow-lg transition-all ${
-                  isAddedToCart
+                  isOutOfStock
+                    ? 'bg-gray-300 text-gray-600 cursor-not-allowed shadow-none'
+                    : isAddedToCart
                     ? 'bg-emerald-600 text-white shadow-emerald-600/30'
-                    : 'bg-[#1A1818] hover:bg-black text-white hover:shadow-xl'
+                    : 'bg-[#1A1818] hover:bg-black text-white hover:shadow-xl cursor-pointer'
                 }`}
               >
-                {isAddedToCart ? (
+                {isOutOfStock ? (
+                  <span>Currently Out of Stock</span>
+                ) : isAddedToCart ? (
                   <>
                     <Check className="w-4 h-4" /> Added to Shopping Box!
                   </>
@@ -457,19 +545,22 @@ export default function ProductDetailPage() {
                 )}
               </button>
 
+              {!isOutOfStock && (
               <Link
                 href={user ? '/checkout' : '#'}
                 onClick={(e) => {
-                  handleAddToCart();
                   if (!user) {
                     e.preventDefault();
                     setIsAuthModalOpen(true, 'login');
+                    return;
                   }
+                  handleAddToCart();
                 }}
                 className="w-full py-3.5 px-6 rounded-2xl text-xs sm:text-sm font-semibold uppercase tracking-widest flex items-center justify-center gap-2 bg-[#E9708A] hover:bg-[#C94D6A] text-white shadow-md transition-all"
               >
                 <Zap className="w-4 h-4" /> {user ? '1-Click Fast Checkout' : '⚡ Sign In / Register to Checkout'}
               </Link>
+              )}
             </div>
 
             {/* Pincode / Zip Code Estimator */}
@@ -560,12 +651,12 @@ export default function ProductDetailPage() {
             {/* Quality & Service Assurances */}
             <div className="grid grid-cols-2 gap-3 pt-2 text-xs text-gray-700">
               <div className="flex items-center gap-2 p-3 rounded-xl bg-[#FAF7F5] border border-gray-100">
-                <ShieldCheck className="w-4 h-4 text-[#E9708A] shrink-0" />
-                <span>6-Month Plating Warranty</span>
+                <RotateCcw className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>7-Day Returns</span>
               </div>
               <div className="flex items-center gap-2 p-3 rounded-xl bg-[#FAF7F5] border border-gray-100">
-                <RotateCcw className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>30-Day Easy Doorstep Returns</span>
+                <ShieldCheck className="w-4 h-4 text-[#E9708A] shrink-0" />
+                <span>Express Insured Delivery</span>
               </div>
             </div>
           </div>
@@ -604,14 +695,26 @@ export default function ProductDetailPage() {
                 <h2 className="text-2xl font-serif font-semibold text-gray-900">
                   Customer Reviews
                 </h2>
-                <div className="flex items-center gap-1 text-xs font-bold text-gray-900 bg-[#FAF7F5] px-2 py-1 rounded">
-                  <Star className="w-3.5 h-3.5 fill-[#D4AF37] text-[#D4AF37]" />
-                  <span>{product.rating} / 5</span>
-                </div>
+                {product.rating > 0 && product.reviewCount > 0 && (
+                  <div className="flex items-center gap-1 text-xs font-bold text-gray-900 bg-[#FAF7F5] px-2 py-1 rounded">
+                    <Star className="w-3.5 h-3.5 fill-[#D4AF37] text-[#D4AF37]" />
+                    <span>{product.rating} / 5</span>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-3">
-                {product.reviews.map((rev: any) => (
+                {product.reviews.length === 0 ? (
+                  <div className="p-6 rounded-2xl bg-[#FAF7F5] border border-[#EFE9E6] text-center space-y-2">
+                    <div className="flex items-center justify-center gap-1">
+                      {[...Array(5)].map((_, i) => (
+                        <Star key={i} className="w-4 h-4 stroke-gray-300 text-gray-300" />
+                      ))}
+                    </div>
+                    <p className="text-xs font-semibold text-gray-800">Customer reviews coming soon</p>
+                    <p className="text-[11px] text-gray-500">Be the first to share your experience after receiving this piece.</p>
+                  </div>
+                ) : product.reviews.map((rev: any) => (
                   <div
                     key={rev.id}
                     className="p-4 rounded-2xl bg-[#FAF7F5] border border-[#EFE9E6] space-y-2"
@@ -648,13 +751,18 @@ export default function ProductDetailPage() {
       <div className="lg:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-gray-200 p-2.5 sm:p-3 flex items-center gap-2.5 z-40 shadow-2xl">
         <button
           onClick={handleAddToCart}
+          disabled={isOutOfStock}
           className={`flex-1 py-3 px-3 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md transition-all ${
-            isAddedToCart
+            isOutOfStock
+              ? 'bg-gray-300 text-gray-600 cursor-not-allowed shadow-none'
+              : isAddedToCart
               ? 'bg-emerald-600 text-white shadow-emerald-600/30'
               : 'bg-[#1A1818] text-white hover:bg-black'
           }`}
         >
-          {isAddedToCart ? (
+          {isOutOfStock ? (
+            <span>Out of Stock</span>
+          ) : isAddedToCart ? (
             <>
               <Check className="w-4 h-4" /> Added!
             </>
@@ -665,19 +773,22 @@ export default function ProductDetailPage() {
           )}
         </button>
 
+        {!isOutOfStock && (
         <Link
           href={user ? '/checkout' : '#'}
           onClick={(e) => {
-            handleAddToCart();
             if (!user) {
               e.preventDefault();
               setIsAuthModalOpen(true, 'login');
+              return;
             }
+            handleAddToCart();
           }}
           className="flex-1 py-3 px-3 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 bg-[#E9708A] hover:bg-[#C94D6A] text-white shadow-md text-center"
         >
           <Zap className="w-4 h-4" /> {user ? '1-Click Buy' : 'Sign In to Buy'}
         </Link>
+        )}
       </div>
     </div>
   );

@@ -18,7 +18,6 @@ import {
   LogOut,
 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { CATEGORIES } from '@/lib/mock-data';
 
 const NAV_LINKS = [
   { name: 'All Jewelry', href: '/shop' },
@@ -27,7 +26,6 @@ const NAV_LINKS = [
   { name: 'Necklaces', href: '/shop?category=Necklaces' },
   { name: 'Bracelets', href: '/shop?category=Bracelets' },
   { name: "Men's", href: "/shop?category=Men's" },
-  { name: 'Silver 925', href: '/shop?metal=925+Sterling+Silver' },
   { name: 'Gifting Studio', href: '/shop?category=Gifts', highlight: true },
 ];
 
@@ -45,6 +43,7 @@ export default function Header() {
     logout,
     setIsAuthModalOpen,
     fetchCurrentUser,
+    loadStoreSettings,
   } = useStore();
 
   const [isScrolled, setIsScrolled] = useState(false);
@@ -58,13 +57,14 @@ export default function Header() {
   useEffect(() => {
     setMounted(true);
     fetchCurrentUser();
+    void loadStoreSettings();
 
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
     };
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [fetchCurrentUser]);
+  }, [fetchCurrentUser, loadStoreSettings]);
 
   // Click outside listener for user dropdown
   useEffect(() => {
@@ -77,8 +77,8 @@ export default function Header() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const cartCount = mounted ? getCartItemCount() : 0;
-  const wishlistCount = mounted ? wishlist.length : 0;
+  const cartCount = mounted && user ? getCartItemCount() : 0;
+  const wishlistCount = mounted && user ? wishlist.length : 0;
 
   const handleCountrySelect = (c: string) => {
     setCountry(c);
@@ -119,7 +119,7 @@ export default function Header() {
               className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[#FAF7F5] text-gray-400 hover:text-gray-600 border border-gray-200/80 transition-all text-xs"
             >
               <Search className="w-4 h-4 text-gray-400" />
-              <span>Search solitaire, 925 silver...</span>
+              <span>Search rings, chains, bracelets...</span>
               <kbd className="ml-auto text-[10px] font-mono bg-white px-1.5 py-0.5 rounded border border-gray-200 text-gray-400">
                 ⌘K
               </kbd>
@@ -321,7 +321,7 @@ export default function Header() {
               className="w-full flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#FAF7F5] text-gray-500 border border-gray-200 text-xs font-medium text-left"
             >
               <Search className="w-4 h-4 text-[#E9708A]" />
-              <span>Search solitaire, 925 silver...</span>
+              <span>Search rings, chains, bracelets...</span>
             </button>
           </div>
 
@@ -359,11 +359,18 @@ export default function Header() {
               About Nihi Studio & Purity Promise
             </Link>
             <Link
+              href="/track-order"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="block font-medium py-1.5 hover:text-[#E9708A]"
+            >
+              Track Your Order
+            </Link>
+            <Link
               href="/contact"
               onClick={() => setIsMobileMenuOpen(false)}
               className="block font-medium py-1.5 hover:text-[#E9708A]"
             >
-              Customer Support & Order Tracking
+              Customer Support &amp; Concierge
             </Link>
           </div>
         </div>

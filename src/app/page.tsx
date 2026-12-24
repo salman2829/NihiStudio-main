@@ -9,12 +9,12 @@ import ShopByMetal from '@/components/ShopByMetal';
 import TrustBadges from '@/components/TrustBadges';
 import Testimonials from '@/components/Testimonials';
 import InstagramReel from '@/components/InstagramReel';
-import { getProducts } from '@/lib/woocommerce';
+import { getProducts, getCategories } from '@/lib/woocommerce';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const products = await getProducts();
+  const [products, categories] = await Promise.all([getProducts(), getCategories()]);
 
   return (
     <div className="space-y-0">
@@ -22,7 +22,7 @@ export default async function HomePage() {
       <HeroSlider />
 
       {/* Circular Category Strip */}
-      <CategoryStrip />
+      <CategoryStrip initialCategories={categories} />
 
       {/* Bestsellers & New Arrivals Grid */}
       <ProductGrid products={products} />

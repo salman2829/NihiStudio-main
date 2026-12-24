@@ -5,6 +5,8 @@ import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, ShieldCheck, Gift } fr
 import { useStore } from '@/store/useStore';
 import Image from 'next/image';
 import Link from 'next/link';
+import CouponBox from './CouponBox';
+import { SITE_CONFIG } from '@/config/site';
 
 export default function CartDrawer() {
   const {
@@ -14,19 +16,39 @@ export default function CartDrawer() {
     removeFromCart,
     updateQuantity,
     getCartTotal,
+    getDiscountTotal,
+    appliedCoupon,
+    storeSettings,
     currency,
     user,
     setIsAuthModalOpen,
   } = useStore();
 
   const totals = getCartTotal();
-  const thresholdINR = 999;
-  const thresholdUSD = 15;
+  const discounts = getDiscountTotal();
+  const activeCart = user ? cart : [];
+  const shippingRule = currency === 'USD' ? storeSettings?.shipping.US : storeSettings?.shipping.IN;
+  const threshold =
+    shippingRule?.freeThreshold !== undefined && shippingRule.freeThreshold !== null
+      ? shippingRule.freeThreshold
+      : currency === 'INR'
+      ? SITE_CONFIG.shipping.freeThresholdINR
+      : SITE_CONFIG.shipping.freeThresholdUSD;
+  const flatShipping =
+    shippingRule?.flatRate ?? (currency === 'INR' ? SITE_CONFIG.shipping.flatRateINR : SITE_CONFIG.shipping.flatRateUSD);
 
-  const currentTotal = currency === 'INR' ? totals.inr : totals.usd;
-  const threshold = currency === 'INR' ? thresholdINR : thresholdUSD;
-  const progressPercent = Math.min(100, Math.round((currentTotal / threshold) * 100));
-  const remaining = Math.max(0, threshold - currentTotal);
+  const subtotal = currency === 'INR' ? totals.inr : totals.usd;
+  const discountAmount = currency === 'INR' ? discounts.inr : discounts.usd;
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+  const qualifiesFreeShipping =
+    Boolean(appliedCoupon?.freeShipping) ||
+    discountedSubtotal >= threshold;
+  const shippingCost = qualifiesFreeShipping ? 0 : flatShipping;
+  const grandTotal = discountedSubtotal + shippingCost;
+  const progressPercent = appliedCoupon?.freeShipping || threshold === 0
+    ? 100
+    : Math.min(100, Math.round((discountedSubtotal / threshold) * 100));
+  const remaining = appliedCoupon?.freeShipping ? 0 : Math.max(0, threshold - discountedSubtotal);
 
   useEffect(() => {
     if (isCartOpen) {
@@ -53,7 +75,7 @@ export default function CartDrawer() {
           <div className="flex items-center gap-2">
             <ShoppingBag className="w-5 h-5 text-[#E9708A]" />
             <h2 className="text-base sm:text-lg font-serif font-bold text-gray-900">
-              Shopping Cart ({cart.reduce((t, i) => t + i.quantity, 0)})
+              Shopping Cart ({activeCart.reduce((t, i) => t + i.quantity, 0)})
             </h2>
           </div>
           <button
@@ -66,6 +88,7 @@ export default function CartDrawer() {
         </div>
 
         {/* Free Shipping Progress Indicator */}
+        {user && (
         <div className="bg-[#FDF0F3] p-3.5 border-b border-[#F5D5DD]">
           <div className="flex items-center justify-between text-xs font-medium text-gray-800 mb-1.5">
             <span>
@@ -92,51 +115,60 @@ export default function CartDrawer() {
             />
           </div>
         </div>
+        )}
 
         {/* Cart Item List */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-          {cart.length === 0 ? (
+          {!user ? (
+            <div className="py-16 text-center space-y-4">
+              <div className="w-16 h-16 rounded-full bg-[#FDF0F3] flex items-center justify-center mx-auto text-[#E9708A]">
+                <ShoppingBag className="w-8 h-8 stroke-1" />
+              </div>
+              <p className="text-base font-serif text-gray-900 font-semibold">Sign in to view your cart</p>
+              <p className="text-xs text-gray-500 max-w-xs mx-auto">
+                Your jewelry box is saved securely to your account so your selected pieces stay until you remove them.
+              </p>
+              <div className="pt-2 flex flex-col gap-2 items-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCartOpen(false);
+                    setIsAuthModalOpen(true, 'login');
+                  }}
+                  className="w-full max-w-xs py-3 px-4 bg-[#1A1818] hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors shadow-sm cursor-pointer"
+                >
+                  Sign In / Create Account
+                </button>
+                <Link
+                  href="/shop"
+                  onClick={() => setIsCartOpen(false)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E9708A] hover:underline pt-1"
+                >
+                  Continue Browsing <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+          ) : activeCart.length === 0 ? (
             <div className="py-16 text-center space-y-4">
               <div className="w-16 h-16 rounded-full bg-[#FAF7F5] flex items-center justify-center mx-auto text-gray-400">
                 <ShoppingBag className="w-8 h-8 stroke-1 text-gray-300" />
               </div>
               <p className="text-base font-serif text-gray-800 font-medium">Your jewelry box is empty</p>
               <p className="text-xs text-gray-500 max-w-xs mx-auto">
-                Explore our everyday 925 hallmarked fine jewelry collections crafted for timeless sparkle.
+                Explore our everyday fine jewelry collections crafted for timeless sparkle.
               </p>
               <div className="pt-2 flex flex-col gap-2 items-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const { addToCart } = useStore.getState();
-                    addToCart({
-                      productId: 'nihi-test-1',
-                      productName: '₹1 Live Payment Verification Item',
-                      slug: 'nihi-test-verification-item',
-                      variantId: 'var-test-1',
-                      variantName: 'Test Sample',
-                      priceINR: 1,
-                      priceUSD: 1,
-                      quantity: 1,
-                      giftWrap: false,
-                      image: 'https://images.unsplash.com/photo-1605100804763-247f67b3557e?q=80&w=600&auto=format&fit=crop',
-                    });
-                  }}
-                  className="w-full max-w-xs py-2.5 px-4 bg-[#E9708A] hover:bg-[#d45d77] text-white text-xs font-bold uppercase tracking-wider rounded-lg transition-colors shadow-sm"
-                >
-                  ⚡ Add ₹1 Test Item & Checkout
-                </button>
                 <Link
                   href="/shop"
                   onClick={() => setIsCartOpen(false)}
-                  className="inline-flex items-center gap-2 px-6 py-2 bg-[#1A1818] text-white text-xs font-semibold uppercase tracking-wider rounded-lg hover:bg-black transition-colors"
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-[#1A1818] text-white text-xs font-semibold uppercase tracking-wider rounded-lg hover:bg-black transition-colors"
                 >
                   Browse Shop <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
             </div>
           ) : (
-            cart.map((item) => {
+            activeCart.map((item) => {
               const itemPrice = currency === 'INR' ? item.priceINR : item.priceUSD;
               const giftWrapCost = item.giftWrap ? (currency === 'INR' ? 199 : 3) : 0;
               const totalPrice = (itemPrice + giftWrapCost) * item.quantity;
@@ -210,8 +242,9 @@ export default function CartDrawer() {
                         </span>
                         <button
                           onClick={() => updateQuantity(item.id, 1)}
+                          disabled={typeof item.maxStock === 'number' && item.quantity >= item.maxStock}
                           aria-label="Increase quantity"
-                          className="p-1 text-gray-500 hover:text-gray-900 transition-colors"
+                          className="p-1 text-gray-500 hover:text-gray-900 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
@@ -229,24 +262,42 @@ export default function CartDrawer() {
         </div>
 
         {/* Footer / Checkout CTA */}
-        {cart.length > 0 && (
+        {user && activeCart.length > 0 && (
           <div className="p-4 sm:p-5 border-t border-gray-100 bg-[#FAF7F5] space-y-3">
-            <div className="space-y-1.5 text-xs text-gray-600">
+            <CouponBox compact />
+
+            <div className="space-y-1.5 text-xs text-gray-600 pt-2 border-t border-gray-200/60">
               <div className="flex items-center justify-between">
                 <span>Subtotal</span>
-                <span className="text-sm font-bold text-gray-900">
+                <span className="font-semibold text-gray-900">
                   {currency === 'INR'
-                    ? `₹${totals.inr.toLocaleString('en-IN')}`
-                    : `$${totals.usd}`}
+                    ? `₹${subtotal.toLocaleString('en-IN')}`
+                    : `$${subtotal}`}
                 </span>
               </div>
+              {discountAmount > 0 && appliedCoupon && (
+                <div className="flex items-center justify-between text-[#C94D6A] font-semibold">
+                  <span>Coupon ({appliedCoupon.code})</span>
+                  <span>
+                    -{currency === 'INR' ? `₹${discountAmount.toLocaleString('en-IN')}` : `$${discountAmount}`}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-emerald-700">
                 <span>Shipping</span>
-                <span>{remaining === 0 ? 'FREE' : currency === 'INR' ? '₹99' : '$5'}</span>
+                <span>{shippingCost === 0 ? 'FREE' : currency === 'INR' ? `₹${shippingCost}` : `$${shippingCost}`}</span>
+              </div>
+              <div className="flex items-center justify-between pt-1.5 border-t border-gray-200/60 text-sm font-bold text-gray-900">
+                <span>Total</span>
+                <span className="text-[#E9708A]">
+                  {currency === 'INR'
+                    ? `₹${grandTotal.toLocaleString('en-IN')}`
+                    : `$${grandTotal}`}
+                </span>
               </div>
               <div className="flex items-center justify-between text-[11px] text-gray-400">
-                <span>Inclusive of all GST & taxes</span>
-                <span>Hallmarked 925 Guaranteed</span>
+                <span>Inclusive of applicable taxes</span>
+                <span>7-Day Returns</span>
               </div>
             </div>
 

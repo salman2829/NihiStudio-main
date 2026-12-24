@@ -3,6 +3,8 @@ import { cookies } from 'next/headers';
 import { verifySessionToken, getWooCustomerById } from '@/lib/woocommerce-auth';
 import { User } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const cookieStore = await cookies();
@@ -37,7 +39,7 @@ export async function GET() {
     };
 
     return NextResponse.json({ user: sessionUser });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json({ user: null });
   }
 }

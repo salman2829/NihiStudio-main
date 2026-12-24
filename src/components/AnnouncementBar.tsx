@@ -5,10 +5,10 @@ import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 
 const ANNOUNCEMENTS = [
-  'Free Express Shipping Across India & US | 925 Hallmarked Authenticity',
-  'Complimentary 6-Month Anti-Tarnish Plating Warranty on all Jewelry',
-  'Special Launch: Use Code FIRSTNIHI for Flat 10% Off',
-  'Bespoke Laser Engraving & Luxury Velvet Box on Every Order',
+  'Free Express Shipping on Eligible Orders | 7-Day Returns',
+  'Customer Care Available 10 AM – 8 PM, 7 days a week',
+  'Special Offers: Apply Your Promo Code at Cart or Checkout',
+  'Luxury Velvet Box Packaging on Every Order',
 ];
 
 export default function AnnouncementBar() {
@@ -35,7 +35,7 @@ export default function AnnouncementBar() {
         {/* Left link helper */}
         <div className="hidden md:flex items-center gap-2 text-white/70 hover:text-white transition-colors">
           <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
-          <span className="text-[11px] tracking-wide uppercase">Certified 925 Fine Jewelry</span>
+          <span className="text-[11px] tracking-wide uppercase">Everyday Fine Jewelry</span>
         </div>
 
         {/* Center Rotating Message */}

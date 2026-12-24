@@ -431,7 +431,7 @@ export default function AuthModal() {
             </span>
             <span className="flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5 text-[#E9708A]" />
-              925 Pure Silver Member
+              Nihi Studio Member
             </span>
           </div>
         </div>

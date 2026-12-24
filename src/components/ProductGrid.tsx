@@ -14,7 +14,7 @@ export default function ProductGrid({ products }: ProductGridProps) {
   const [activeTab, setActiveTab] = useState<'bestsellers' | 'new' | 'gifts'>('bestsellers');
 
   const filteredProducts = products.filter((p) => {
-    if (activeTab === 'bestsellers') return p.badge === 'Bestseller' || p.rating >= 4.8;
+    if (activeTab === 'bestsellers') return p.badge === 'Bestseller';
     if (activeTab === 'new') return p.badge === 'New Arrival' || p.category === "Men's";
     if (activeTab === 'gifts') return p.category === 'Gifts' || p.allowsEngraving;
     return true;
@@ -32,7 +32,7 @@ export default function ProductGrid({ products }: ProductGridProps) {
             Handcrafted for Everyday Radiance
           </h2>
           <p className="text-xs sm:text-sm text-gray-500 max-w-lg mx-auto">
-            100% BIS hallmarked 925 sterling silver with protective anti-tarnish e-coating.
+            Thoughtfully crafted everyday jewelry designed to complement your personal style.
           </p>
 
           {/* Tab Switcher */}
@@ -76,11 +76,20 @@ export default function ProductGrid({ products }: ProductGridProps) {
         </div>
 
         {/* Product Grid */}
+        {products.length === 0 ? (
+          <div className="bg-white rounded-3xl p-12 border border-[#EFE9E6] text-center max-w-lg mx-auto space-y-2">
+            <p className="text-lg font-serif font-semibold text-gray-900">New designs coming soon</p>
+            <p className="text-xs text-gray-500">
+              Our curated jewelry pieces are being updated. Please check back shortly.
+            </p>
+          </div>
+        ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
           {(filteredProducts.length > 0 ? filteredProducts : products).slice(0, 8).map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
+        )}
 
         {/* View All Button */}
         <div className="text-center mt-12 sm:mt-16">

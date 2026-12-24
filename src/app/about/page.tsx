@@ -11,25 +11,25 @@ export default function AboutPage() {
       <section className="relative py-20 sm:py-28 bg-[#FAF7F5] border-b border-[#EFE9E6] overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4 relative z-10">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FDF0F3] text-[#E9708A] text-xs font-semibold uppercase tracking-widest">
-            <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" /> Our Story & Heritage
+            <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" /> Our Story &amp; Craft
           </div>
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-medium text-gray-900 leading-tight">
-            Fine Jewelry Crafted for Everyday Radiance
+            Jewelry Crafted for Everyday Radiance
           </h1>
           <p className="text-sm sm:text-base text-gray-600 max-w-2xl mx-auto font-light leading-relaxed">
-            At Nihi Studio, we believe luxury should not be locked in a bank locker for special occasions. We design fine jewelry in certified 925 silver and 18K gold vermeil meant to be lived in, showered in, and loved daily.
+            At Nihi Studio, we believe beautiful jewelry should be enjoyed every day. We curate modern, wearable designs thoughtfully styled for daily outfits, celebrations, and meaningful gifting.
           </p>
         </div>
       </section>
 
-      {/* Brand Craftsmanship Story */}
+      {/* Brand Story */}
       <section className="py-16 sm:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div className="relative h-96 sm:h-[480px] rounded-3xl overflow-hidden shadow-lg border border-[#EFE9E6]">
               <Image
                 src="https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?q=80&w=1000&auto=format&fit=crop"
-                alt="Jewelry Master Goldsmith Handcrafting"
+                alt="Nihi Studio Jewelry Design"
                 fill
                 className="object-cover"
               />
@@ -37,13 +37,13 @@ export default function AboutPage() {
 
             <div className="space-y-6">
               <span className="text-xs font-bold uppercase tracking-widest text-[#D4AF37]">
-                Master Goldsmiths
+                Our Philosophy
               </span>
               <h2 className="text-2xl sm:text-4xl font-serif font-semibold text-gray-900 leading-snug">
-                Where Artisanal Heritage Meets Modern Metallurgy
+                Where Timeless Aesthetics Meet Everyday Comfort
               </h2>
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed font-light">
-                Every piece begins as an authentic hand-carved wax model before being cast in pure, recycled 925 sterling silver. We then coat every design with a proprietary 3-micron thick layer of rhodium and 18K gold, sealed by microscopic ceramic e-coatings that prevent oxidation and tarnishing.
+                Every piece in the Nihi Studio collection is selected and finished with attention to detail, wearable weight, and versatile silhouettes — so you can layer, style, and gift with confidence.
               </p>
 
               <div className="space-y-4 pt-2">
@@ -52,8 +52,8 @@ export default function AboutPage() {
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900">100% BIS Hallmarked Purity</h3>
-                    <p className="text-xs text-gray-500">Certified by the Bureau of Indian Standards with government stamped laser hallmarks.</p>
+                    <h3 className="text-sm font-semibold text-gray-900">7-Day Returns</h3>
+                    <p className="text-xs text-gray-500">Simple, transparent 7-day returns on eligible unused pieces in original packaging.</p>
                   </div>
                 </div>
 
@@ -62,8 +62,8 @@ export default function AboutPage() {
                     <Award className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900">Ethical Lab-Grown Diamonds</h3>
-                    <p className="text-xs text-gray-500">Conflict-free, carbon-conscious gemstones with identical physical properties to mined diamonds.</p>
+                    <h3 className="text-sm font-semibold text-gray-900">Quality-Checked Packaging</h3>
+                    <p className="text-xs text-gray-500">Every order is carefully inspected and packed in tamper-evident velvet gift boxes before dispatch.</p>
                   </div>
                 </div>
 
@@ -72,8 +72,8 @@ export default function AboutPage() {
                     <Heart className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900">Hypoallergenic & Skin Safe</h3>
-                    <p className="text-xs text-gray-500">100% nickel-free and lead-free compositions engineered specifically for sensitive skin.</p>
+                    <h3 className="text-sm font-semibold text-gray-900">Designed for Gifting</h3>
+                    <p className="text-xs text-gray-500">Thoughtful designs ready for birthdays, anniversaries, and everyday self-care.</p>
                   </div>
                 </div>
               </div>

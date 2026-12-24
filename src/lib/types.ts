@@ -2,6 +2,7 @@ export type CurrencyType = 'INR' | 'USD';
 
 export interface ProductVariant {
   id: string;
+  variationId?: number;
   name: string; // e.g. "Silver", "Rose Gold", "Yellow Gold"
   colorHex: string; // e.g. "#C0C0C0", "#E9708A", "#D4AF37"
   priceINR: number;
@@ -10,6 +11,8 @@ export interface ProductVariant {
   originalPriceUSD: number;
   sku: string;
   inStock: boolean;
+  manageStock?: boolean;
+  stockQuantity?: number | null;
   images: string[];
 }
 
@@ -39,20 +42,24 @@ export interface Review {
 
 export interface Product {
   id: string;
+  wooId?: number;
+  productType?: 'simple' | 'variable' | string;
+  catalogVisibility?: 'visible' | 'catalog' | 'search' | 'hidden' | string;
   name: string;
   slug: string;
   subtitle: string;
   category: string;
+  categories?: string[];
   metal: string;
   rating: number;
   reviewCount: number;
-  badge?: 'Bestseller' | 'New Arrival' | 'Trending' | 'Editor\'s Pick' | 'Sale' | '₹1 Test Mode' | 'Draft Preview' | string;
+  badge?: 'Bestseller' | 'New Arrival' | 'Trending' | 'Editor\'s Pick' | 'Sale' | string;
   description: string;
   details: string[];
   dimensions?: string;
   weightGrams?: number;
-  warranty: string; // e.g. "6-Month Plating & Authenticity Warranty"
-  hallmark: string; // e.g. "BIS Hallmarked & 925 Stamp"
+  warranty: string; // e.g. "7-Day Returns"
+  hallmark: string; // optional product stamp/label
   allowsEngraving: boolean;
   engravingMaxChars?: number;
   hasSizes: boolean;
@@ -70,6 +77,7 @@ export interface CartItem {
   productName: string;
   slug: string;
   variantId: string;
+  variationId?: number;
   variantName: string;
   image: string;
   size?: string;
@@ -78,6 +86,7 @@ export interface CartItem {
   priceINR: number;
   priceUSD: number;
   quantity: number;
+  maxStock?: number | null;
 }
 
 export interface FilterOptions {
@@ -118,6 +127,20 @@ export interface User {
   role?: string;
   billing?: CustomerAddress;
   shipping?: CustomerAddress;
+}
+
+export interface AppliedCoupon {
+  id: number;
+  code: string;
+  discountType: 'percent' | 'fixed_cart' | 'fixed_product' | string;
+  amount: number;
+  description?: string;
+  discountINR: number;
+  discountUSD: number;
+  freeShipping: boolean;
+  minimumAmountINR?: number;
+  maximumAmountINR?: number;
+  dateExpires?: string | null;
 }
 
 export interface OrderItem {
