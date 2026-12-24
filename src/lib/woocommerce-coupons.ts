@@ -39,6 +39,15 @@ export interface CouponValidationResult {
   error?: string;
 }
 
+export interface PublicCoupon {
+  code: string;
+  description: string;
+  discount_type: string;
+  amount: number;
+  minimum_amount: number | null;
+  date_expires: string | null;
+}
+
 function getAuthHeader(): string {
   return (
     'Basic ' +
@@ -328,6 +337,73 @@ export async function validateWooCoupon(params: {
       dateExpires: matched.date_expires || null,
     },
   };
+}
+
+function formatCouponDescription(raw: WooCouponRaw): string {
+  const custom = raw.description?.trim();
+  const amount = parseFloat(raw.amount || '0') || 0;
+  let base = '';
+
+  if (custom) {
+    base = custom;
+  } else if (raw.discount_type === 'percent' && amount > 0) {
+    base = `${amount}% off your order`;
+  } else if (raw.discount_type === 'fixed_product' && amount > 0) {
+    base = `₹${Math.round(amount).toLocaleString('en-IN')} off per eligible item`;
+  } else if (amount > 0) {
+    base = `₹${Math.round(amount).toLocaleString('en-IN')} off your order`;
+  } else if (raw.free_shipping) {
+    base = 'Free express shipping on your order';
+  } else {
+    base = 'Special offer at checkout';
+  }
+
+  if (raw.free_shipping && !base.toLowerCase().includes('free shipping')) {
+    return `${base} + Free shipping`;
+  }
+  return base;
+}
+
+/**
+ * Fetch only active, non-expired, usage-available, non-restricted public coupons
+ * Expose strictly safe display fields — never internal admin metadata.
+ */
+export async function getActivePublicWooCoupons(): Promise<PublicCoupon[]> {
+  try {
+    const coupons = await fetchWooCoupons();
+    return coupons
+      .filter((c) => {
+        if (!c || !c.code || c.status !== 'publish') return false;
+        if (isCouponExpired(c)) return false;
+        if (
+          typeof c.usage_limit === 'number' &&
+          c.usage_limit > 0 &&
+          (c.usage_count || 0) >= c.usage_limit
+        ) {
+          return false;
+        }
+        // Do not publicly list private email-restricted coupons
+        if (Array.isArray(c.email_restrictions) && c.email_restrictions.length > 0) {
+          return false;
+        }
+        return true;
+      })
+      .map((c): PublicCoupon => {
+        const minAmt = parseFloat(c.minimum_amount || '0') || 0;
+        const amt = parseFloat(c.amount || '0') || 0;
+        return {
+          code: c.code.trim().toUpperCase(),
+          description: formatCouponDescription(c),
+          discount_type: c.discount_type,
+          amount: amt,
+          minimum_amount: minAmt > 0 ? minAmt : null,
+          date_expires: c.date_expires || null,
+        };
+      });
+  } catch (err) {
+    console.error('[WooCoupon] Available coupons fetch error:', err);
+    return [];
+  }
 }
 
 /**

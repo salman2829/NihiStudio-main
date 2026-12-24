@@ -1,8 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Tag, ChevronDown, X, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Tag, ChevronDown, X, CheckCircle2, AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import { useStore } from '@/store/useStore';
+
+interface AvailableCoupon {
+  code: string;
+  description: string;
+  discount_type: string;
+  amount: number;
+  minimum_amount: number | null;
+  date_expires: string | null;
+}
 
 interface CouponBoxProps {
   compact?: boolean;
@@ -16,21 +25,59 @@ export default function CouponBox({ compact = false }: CouponBoxProps) {
     applyCoupon,
     removeCoupon,
     clearCouponFeedback,
+    getCartTotal,
     currency,
   } = useStore();
 
   const [isOpen, setIsOpen] = useState(Boolean(appliedCoupon));
   const [codeInput, setCodeInput] = useState('');
+  const [availableCoupons, setAvailableCoupons] = useState<AvailableCoupon[]>([]);
+  const [hasLoadedOffers, setHasLoadedOffers] = useState(false);
+  const [applyingCode, setApplyingCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/coupons/available', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { coupons?: AvailableCoupon[] } | null) => {
+        if (active && data && Array.isArray(data.coupons)) {
+          setAvailableCoupons(data.coupons);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setHasLoadedOffers(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const showForm = isOpen || couponFeedback?.type === 'error';
+  const totals = getCartTotal();
+  const cartSubtotalINR = totals.inr;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setApplyingCode(codeInput.trim().toUpperCase());
     const ok = await applyCoupon(codeInput);
+    setApplyingCode(null);
     if (ok) {
       setCodeInput('');
     }
   };
+
+  const handleQuickApply = async (code: string) => {
+    setApplyingCode(code);
+    await applyCoupon(code);
+    setApplyingCode(null);
+  };
+
+  const formatAmount = (inrValue: number) =>
+    currency === 'USD'
+      ? `$${Math.max(1, Math.round(inrValue / 80))}`
+      : `₹${Math.round(inrValue).toLocaleString('en-IN')}`;
 
   const discountDisplay = appliedCoupon
     ? currency === 'USD'
@@ -128,7 +175,7 @@ export default function CouponBox({ compact = false }: CouponBoxProps) {
               disabled={isApplyingCoupon || !codeInput.trim()}
               className="px-4 py-2 bg-[#1A1818] hover:bg-black text-white text-xs font-semibold uppercase tracking-wider rounded-xl transition-colors disabled:opacity-50 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
-              {isApplyingCoupon ? (
+              {isApplyingCoupon && applyingCode === codeInput.trim().toUpperCase() ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" /> Checking
                 </>
@@ -156,6 +203,115 @@ export default function CouponBox({ compact = false }: CouponBoxProps) {
             </div>
           )}
         </form>
+      )}
+
+      {/* Available Offers from WooCommerce (hidden completely when none exist) */}
+      {hasLoadedOffers && availableCoupons.length > 0 && (
+        <div className={compact ? 'pt-1.5 space-y-1.5' : 'pt-2 space-y-2'}>
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-700">
+              <Sparkles className="w-3 h-3 text-[#D4AF37]" />
+              Available Offers ({availableCoupons.length})
+            </span>
+          </div>
+
+          <div className={compact ? 'space-y-1.5 max-h-44 overflow-y-auto pr-0.5' : 'space-y-2 max-h-56 overflow-y-auto pr-0.5'}>
+            {availableCoupons.map((coupon) => {
+              const isApplied = appliedCoupon?.code.toUpperCase() === coupon.code.toUpperCase();
+              const minAmt = coupon.minimum_amount && coupon.minimum_amount > 0 ? coupon.minimum_amount : null;
+              const isLockedByMin = Boolean(minAmt && cartSubtotalINR < minAmt);
+              const amountNeeded = minAmt ? Math.max(0, minAmt - cartSubtotalINR) : 0;
+              const isThisApplying = isApplyingCoupon && applyingCode === coupon.code;
+              const formattedExpiry = coupon.date_expires
+                ? new Date(coupon.date_expires).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                  })
+                : null;
+
+              return (
+                <div
+                  key={coupon.code}
+                  className={`rounded-xl border transition-colors ${
+                    compact ? 'p-2.5' : 'p-3'
+                  } ${
+                    isApplied
+                      ? 'bg-emerald-50/70 border-emerald-200'
+                      : 'bg-[#FAF7F5] border-[#EFE9E6] hover:border-[#E9708A]/50'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`inline-block font-mono text-[11px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-md border border-dashed ${
+                            isApplied
+                              ? 'bg-white text-emerald-800 border-emerald-300'
+                              : 'bg-white text-[#C94D6A] border-[#E9708A]/50'
+                          }`}
+                        >
+                          {coupon.code}
+                        </span>
+                        {formattedExpiry && (
+                          <span className="text-[10px] text-gray-400">
+                            Exp. {formattedExpiry}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-xs font-medium text-gray-800 leading-snug">
+                        {coupon.description}
+                      </p>
+
+                      {minAmt && (
+                        <p
+                          className={`text-[10px] font-medium ${
+                            isLockedByMin ? 'text-amber-700' : 'text-gray-500'
+                          }`}
+                        >
+                          {isLockedByMin
+                            ? `Min. spend ${formatAmount(minAmt)} • Add ${formatAmount(amountNeeded)} more to unlock`
+                            : `Min. spend ${formatAmount(minAmt)}`}
+                        </p>
+                      )}
+                    </div>
+
+                    {isApplied ? (
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider">
+                          Applied ✓
+                        </span>
+                        <button
+                          type="button"
+                          onClick={removeCoupon}
+                          className="text-[10px] font-semibold text-gray-500 hover:text-red-600 underline cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isLockedByMin || isApplyingCoupon}
+                        onClick={() => void handleQuickApply(coupon.code)}
+                        className="px-3 py-1.5 bg-[#1A1818] hover:bg-black text-white text-[10px] font-bold uppercase tracking-wider rounded-lg transition-colors disabled:opacity-45 disabled:cursor-not-allowed inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        {isThisApplying ? (
+                          <>
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                            <span>Applying</span>
+                          </>
+                        ) : (
+                          'Apply'
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );
