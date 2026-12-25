@@ -3,21 +3,57 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Mail, ArrowRight, ShieldCheck, Sparkles, Check, MessageCircle, Clock } from 'lucide-react';
+import { Mail, ArrowRight, ShieldCheck, Sparkles, Check, MessageCircle, Clock, Loader2, AlertCircle } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { SITE_CONFIG, getWhatsAppUrl } from '@/config/site';
 
 export default function Footer() {
   const [email, setEmail] = useState('');
+  const [isSubscribing, setIsSubscribing] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
+  const [subscribeFeedback, setSubscribeFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const { setIsSizeModalOpen } = useStore();
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email) {
-      setSubscribed(true);
-      setTimeout(() => setSubscribed(false), 4000);
-      setEmail('');
+    const cleaned = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+      setSubscribeFeedback({ type: 'error', text: 'Please enter a valid email address.' });
+      return;
+    }
+
+    setIsSubscribing(true);
+    setSubscribeFeedback(null);
+    try {
+      const res = await fetch('/api/newsletter/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleaned }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSubscribed(false);
+        setSubscribeFeedback({
+          type: 'error',
+          text: data.error || 'Could not complete your subscription right now. Please try again.',
+        });
+      } else {
+        setSubscribed(true);
+        setEmail('');
+        setSubscribeFeedback({
+          type: 'success',
+          text: data.message || 'Subscribed! Check your inbox for your welcome offer.',
+        });
+        setTimeout(() => setSubscribed(false), 6000);
+      }
+    } catch {
+      setSubscribed(false);
+      setSubscribeFeedback({
+        type: 'error',
+        text: 'Network error. Please check your connection and try again.',
+      });
+    } finally {
+      setIsSubscribing(false);
     }
   };
 
@@ -37,32 +73,58 @@ export default function Footer() {
               Subscribe to receive early access to new limited drops, secret festive sales, and personal styling tips.
             </p>
 
-            <form onSubmit={handleSubscribe} className="pt-2 flex flex-col sm:flex-row gap-2 max-w-md mx-auto">
-              <div className="relative flex-1">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email address"
-                  required
-                  className="w-full pl-10 pr-4 py-3 bg-white/10 border border-white/20 rounded-full text-xs sm:text-sm text-white placeholder-gray-400 focus:outline-none focus:border-[#E9708A]"
-                />
+            <form onSubmit={handleSubscribe} noValidate className="pt-2 space-y-2.5 max-w-md mx-auto">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <input
+                    type="email"
+                    value={email}
+                    disabled={isSubscribing}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (subscribeFeedback) setSubscribeFeedback(null);
+                    }}
+                    placeholder="Enter your email address"
+                    required
+                    className="w-full pl-10 pr-4 py-3 bg-white/10 border border-white/20 rounded-full text-xs sm:text-sm text-white placeholder-gray-400 focus:outline-none focus:border-[#E9708A] disabled:opacity-60"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSubscribing}
+                  className="px-6 py-3 bg-[#E9708A] hover:bg-[#C94D6A] text-white text-xs font-bold uppercase tracking-widest rounded-full transition-all flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-60 cursor-pointer"
+                >
+                  {isSubscribing ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> Sending
+                    </>
+                  ) : subscribed ? (
+                    <>
+                      <Check className="w-4 h-4" /> Subscribed
+                    </>
+                  ) : (
+                    <>
+                      Subscribe <ArrowRight className="w-3.5 h-3.5" />
+                    </>
+                  )}
+                </button>
               </div>
-              <button
-                type="submit"
-                className="px-6 py-3 bg-[#E9708A] hover:bg-[#C94D6A] text-white text-xs font-bold uppercase tracking-widest rounded-full transition-all flex items-center justify-center gap-1.5 shrink-0"
-              >
-                {subscribed ? (
-                  <>
-                    <Check className="w-4 h-4" /> Subscribed
-                  </>
-                ) : (
-                  <>
-                    Subscribe <ArrowRight className="w-3.5 h-3.5" />
-                  </>
-                )}
-              </button>
+              {subscribeFeedback && (
+                <p
+                  role="status"
+                  className={`text-xs flex items-center justify-center gap-1.5 ${
+                    subscribeFeedback.type === 'success' ? 'text-emerald-300' : 'text-rose-300'
+                  }`}
+                >
+                  {subscribeFeedback.type === 'success' ? (
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>{subscribeFeedback.text}</span>
+                </p>
+              )}
             </form>
           </div>
         </div>

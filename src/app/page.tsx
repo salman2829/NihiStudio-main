@@ -39,17 +39,17 @@ export default async function HomePage() {
                 <Gift className="w-3.5 h-3.5 text-[#D4AF37]" /> The Art of Gifting
               </div>
               <h2 className="text-2xl sm:text-4xl font-serif font-semibold text-gray-900 leading-tight">
-                Complimentary Wax-Sealed Letter & Luxury Velvet Box
+                Gift-Ready Luxury Packaging
               </h2>
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-                Turn your gift into an unforgettable heirloom. Every personalized piece arrives in a plush emerald or blush velvet box, accompanied by a custom laser engraving and your personalized message sealed in royal metallic wax.
+                Make every celebration special. Your Nihi Studio order arrives carefully packed in a protective box, ready for birthdays, anniversaries, and effortless gifting.
               </p>
               <div className="flex flex-wrap gap-4 pt-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-gray-800">
-                  <Sparkles className="w-4 h-4 text-[#D4AF37]" /> Free Laser Engraving
+                  <Sparkles className="w-4 h-4 text-[#D4AF37]" /> Thoughtful Presentation
                 </div>
                 <div className="flex items-center gap-2 text-xs font-semibold text-gray-800">
-                  <ShieldCheck className="w-4 h-4 text-[#E9708A]" /> Authenticity Certificate Included
+                  <ShieldCheck className="w-4 h-4 text-[#E9708A]" /> 7-Day Returns
                 </div>
               </div>
               <div className="pt-3">

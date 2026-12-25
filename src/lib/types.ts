@@ -50,6 +50,7 @@ export interface Product {
   subtitle: string;
   category: string;
   categories?: string[];
+  tags?: string[];
   metal: string;
   rating: number;
   reviewCount: number;

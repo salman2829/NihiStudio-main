@@ -133,6 +133,7 @@ interface WooProductRaw extends WooStockFields {
   sku?: string;
   images?: WooImage[];
   categories?: Array<{ name?: string }>;
+  tags?: Array<{ name?: string }>;
   attributes?: WooAttributeRaw[];
   weight?: string;
   variations?: number[];
@@ -252,6 +253,9 @@ async function mapWooProduct(
   const categories = Array.isArray(item.categories)
     ? item.categories.map((c) => c?.name).filter((s): s is string => Boolean(s))
     : [];
+  const tags = Array.isArray(item.tags)
+    ? item.tags.map((t) => t?.name).filter((s): s is string => Boolean(s))
+    : [];
   const categoryName = categories[0] || 'Jewelry';
 
   const attributes: Array<{ name?: string; options?: string[] }> = Array.isArray(item.attributes)
@@ -326,6 +330,7 @@ async function mapWooProduct(
     subtitle: rawShortDesc.slice(0, 120) || categoryName,
     category: categoryName,
     categories,
+    tags,
     metal: metalLabel,
     rating: parseFloat(item.average_rating || '0') || 0,
     reviewCount: Number(item.rating_count) || reviews.length || 0,
@@ -366,15 +371,25 @@ async function mapWooProduct(
 /**
  * Fetch all published, visible products live from WooCommerce (zero mock fallback)
  */
-export async function getProducts(options: { includeVariations?: boolean } = {}): Promise<Product[]> {
+export async function getProducts(
+  options: { includeVariations?: boolean; search?: string } = {}
+): Promise<Product[]> {
   if (!isWooCommerceConfigured()) {
     return [];
   }
 
   try {
-    const response = await fetch(
-      buildWcUrl('/wp-json/wc/v3/products', { per_page: 100, status: 'publish', orderby: 'date', order: 'desc' }),
-      {
+    const query: Record<string, string | number | boolean> = {
+      per_page: 100,
+      status: 'publish',
+      orderby: 'date',
+      order: 'desc',
+    };
+    if (options.search && options.search.trim()) {
+      query.search = options.search.trim();
+    }
+
+    const response = await fetch(buildWcUrl('/wp-json/wc/v3/products', query), {
         headers: { Authorization: getAuthHeader(), 'Content-Type': 'application/json' },
         cache: 'no-store',
         signal: AbortSignal.timeout(10000),

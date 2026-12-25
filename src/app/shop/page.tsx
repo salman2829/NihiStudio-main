@@ -4,6 +4,7 @@ import React, { useState, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Filter, SlidersHorizontal, X, Sparkles, ChevronDown } from 'lucide-react';
 import { Product } from '@/lib/types';
+import { matchesProductSearch } from '@/lib/search';
 import ProductCard from '@/components/ProductCard';
 import { useStore } from '@/store/useStore';
 
@@ -19,6 +20,7 @@ function ShopContent() {
   const searchParams = useSearchParams();
   const initialCategory = searchParams.get('category') || 'all';
   const initialMetal = searchParams.get('metal') || 'all';
+  const initialSearch = (searchParams.get('search') || '').trim();
   const filterParam = searchParams.get('filter');
 
   const { currency, wishlist, user, setIsAuthModalOpen } = useStore();
@@ -30,6 +32,7 @@ function ShopContent() {
 
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
   const [selectedMetal, setSelectedMetal] = useState<string>(initialMetal);
+  const [searchQuery, setSearchQuery] = useState<string>(initialSearch);
   const [sortBy, setSortBy] = useState<string>('featured');
   const [showOnlyWishlist, setShowOnlyWishlist] = useState<boolean>(filterParam === 'wishlist');
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
@@ -66,6 +69,7 @@ function ShopContent() {
   React.useEffect(() => {
     if (searchParams.get('category')) setSelectedCategory(searchParams.get('category')!);
     if (searchParams.get('metal')) setSelectedMetal(searchParams.get('metal')!);
+    setSearchQuery((searchParams.get('search') || '').trim());
     if (searchParams.get('filter') === 'wishlist') setShowOnlyWishlist(true);
   }, [searchParams]);
 
@@ -75,6 +79,7 @@ function ShopContent() {
       if (showOnlyWishlist && !wishlist.includes(p.id)) return false;
       if (selectedCategory !== 'all' && p.category.toLowerCase() !== selectedCategory.toLowerCase()) return false;
       if (selectedMetal !== 'all' && p.metal !== selectedMetal) return false;
+      if (searchQuery && !matchesProductSearch(p, searchQuery)) return false;
       return true;
     }).sort((a, b) => {
       const priceA = currency === 'INR' ? a.variants[0]?.priceINR || 0 : a.variants[0]?.priceUSD || 0;
@@ -86,16 +91,17 @@ function ShopContent() {
       if (sortBy === 'newest') return String(b.id).localeCompare(String(a.id));
       return 0; // featured
     });
-  }, [products, selectedCategory, selectedMetal, sortBy, showOnlyWishlist, wishlist, currency]);
+  }, [products, selectedCategory, selectedMetal, searchQuery, sortBy, showOnlyWishlist, wishlist, currency]);
 
   const clearFilters = () => {
     setSelectedCategory('all');
     setSelectedMetal('all');
+    setSearchQuery('');
     setShowOnlyWishlist(false);
     setSortBy('featured');
   };
 
-  const hasActiveFilters = selectedCategory !== 'all' || selectedMetal !== 'all' || showOnlyWishlist;
+  const hasActiveFilters = selectedCategory !== 'all' || selectedMetal !== 'all' || Boolean(searchQuery) || showOnlyWishlist;
 
   const activeCategoryList = categories;
 

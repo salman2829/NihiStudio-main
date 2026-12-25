@@ -1,15 +1,18 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { Search, X, ArrowRight, Sparkles } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { Product } from '@/lib/types';
+import { matchesProductSearch } from '@/lib/search';
 import Link from 'next/link';
 import Image from 'next/image';
 
-const POPULAR_SEARCHES = ['Solitaire Ring', 'Heart Pendant', 'Tennis Bracelet', 'Gold Huggies', 'Beads Chain', 'Men\'s Signet'];
+const POPULAR_SEARCHES = ['Chains', 'Beads', 'Rings', 'Bracelets', 'Necklaces', 'Gift'];
 
 export default function SearchModal() {
+  const router = useRouter();
   const { isSearchOpen, setIsSearchOpen, currency } = useStore();
   const [query, setQuery] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
@@ -49,14 +52,18 @@ export default function SearchModal() {
 
   if (!isSearchOpen) return null;
 
-  const filteredProducts = query.trim() === ''
-    ? []
-    : products.filter((p) =>
-        p.name.toLowerCase().includes(query.toLowerCase()) ||
-        p.category.toLowerCase().includes(query.toLowerCase()) ||
-        p.metal.toLowerCase().includes(query.toLowerCase()) ||
-        p.description.toLowerCase().includes(query.toLowerCase())
-      );
+  const trimmedQuery = query.trim();
+  const filteredProducts =
+    trimmedQuery === ''
+      ? []
+      : products.filter((p) => matchesProductSearch(p, trimmedQuery));
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trimmedQuery) return;
+    setIsSearchOpen(false);
+    router.push(`/shop?search=${encodeURIComponent(trimmedQuery)}`);
+  };
 
   return (
     <div className="fixed inset-0 z-[100] flex items-start justify-center pt-16 sm:pt-24 px-4">
@@ -69,7 +76,7 @@ export default function SearchModal() {
       {/* Modal Container */}
       <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden border border-[#EFE9E6] z-10 animate-scaleUp">
         {/* Search Input Bar */}
-        <div className="p-4 sm:p-6 border-b border-gray-100 flex items-center gap-3">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 border-b border-gray-100 flex items-center gap-3">
           <Search className="w-5 h-5 text-gray-400 shrink-0" />
           <input
             ref={inputRef}
@@ -81,23 +88,26 @@ export default function SearchModal() {
           />
           {query && (
             <button
+              type="button"
               onClick={() => setQuery('')}
-              className="text-gray-400 hover:text-gray-600 p-1"
+              aria-label="Clear search"
+              className="text-gray-400 hover:text-gray-600 p-1 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           )}
           <button
+            type="button"
             onClick={() => setIsSearchOpen(false)}
-            className="text-xs uppercase tracking-wider font-semibold text-gray-500 hover:text-gray-800 px-2 py-1 bg-gray-100 rounded-md"
+            className="text-xs uppercase tracking-wider font-semibold text-gray-500 hover:text-gray-800 px-2 py-1 bg-gray-100 rounded-md cursor-pointer"
           >
             ESC
           </button>
-        </div>
+        </form>
 
         {/* Results / Popular suggestions */}
         <div className="max-h-[60vh] overflow-y-auto p-4 sm:p-6">
-          {query.trim() === '' ? (
+          {trimmedQuery === '' ? (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" /> Popular Searches
@@ -106,8 +116,9 @@ export default function SearchModal() {
                 {POPULAR_SEARCHES.map((term) => (
                   <button
                     key={term}
+                    type="button"
                     onClick={() => setQuery(term)}
-                    className="px-3.5 py-1.5 rounded-full text-xs sm:text-sm bg-[#FAF7F5] text-gray-700 hover:bg-[#FDF0F3] hover:text-[#E9708A] transition-colors border border-gray-200/60"
+                    className="px-3.5 py-1.5 rounded-full text-xs sm:text-sm bg-[#FAF7F5] text-gray-700 hover:bg-[#FDF0F3] hover:text-[#E9708A] transition-colors border border-gray-200/60 cursor-pointer"
                   >
                     {term}
                   </button>
@@ -120,9 +131,18 @@ export default function SearchModal() {
             </div>
           ) : filteredProducts.length > 0 ? (
             <div className="space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">
-                Products ({filteredProducts.length})
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                  Products ({filteredProducts.length})
+                </p>
+                <Link
+                  href={`/shop?search=${encodeURIComponent(trimmedQuery)}`}
+                  onClick={() => setIsSearchOpen(false)}
+                  className="text-xs font-semibold text-[#E9708A] hover:underline"
+                >
+                  View all results
+                </Link>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {filteredProducts.map((product) => {
                   const firstVar = product.variants[0];
@@ -146,7 +166,7 @@ export default function SearchModal() {
                         <h4 className="text-sm font-medium text-gray-900 truncate group-hover:text-[#E9708A] transition-colors">
                           {product.name}
                         </h4>
-                        <p className="text-xs text-gray-500 truncate">{product.metal}</p>
+                        <p className="text-xs text-gray-500 truncate">{product.category}</p>
                         <p className="text-sm font-bold text-gray-900 mt-0.5">{price}</p>
                       </div>
                     </Link>
@@ -156,7 +176,7 @@ export default function SearchModal() {
             </div>
           ) : (
             <div className="py-12 text-center">
-              <p className="text-gray-500 text-sm">No jewelry found matching &quot;{query}&quot;</p>
+              <p className="text-gray-500 text-sm">No jewelry found matching &quot;{trimmedQuery}&quot;</p>
               <Link
                 href="/shop"
                 onClick={() => setIsSearchOpen(false)}

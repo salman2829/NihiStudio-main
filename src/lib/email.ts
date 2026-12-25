@@ -255,7 +255,7 @@ export async function sendOrderConfirmationEmail(params: {
           <td style="padding: 12px 0; border-bottom: 1px solid #F0EBE6;">
             <p style="margin: 0; font-size: 13px; font-weight: 700; color: #1A1818;">${item.productName}</p>
             <p style="margin: 3px 0 0 0; font-size: 11px; color: #888888;">
-              Variant: ${item.variantName} ${item.size ? `• Size: ${item.size}` : ''} ${item.giftWrap ? '• Luxury Gift Wrap' : ''}
+              Variant: ${item.variantName} ${item.size ? `• Size: ${item.size}` : ''}
             </p>
           </td>
           <td align="center" style="padding: 12px 10px; font-size: 12px; color: #666; border-bottom: 1px solid #F0EBE6;">
@@ -437,5 +437,88 @@ export async function sendOrderConfirmationEmail(params: {
   } catch (err: any) {
     console.error('Order confirmation email dispatch error:', err.message);
     return { success: false, message: err.message };
+  }
+}
+
+/**
+ * 4. Send Newsletter Welcome Email with Active Coupon Code
+ */
+export async function sendNewsletterWelcomeEmail(params: {
+  toEmail: string;
+  couponCode: string;
+  offerText: string;
+}): Promise<{ success: boolean; message?: string }> {
+  try {
+    const smtpUser = process.env.SMTP_USER || 'care@nihistudio.com';
+    const transporter = getTransporter();
+    if (!transporter) {
+      return { success: false, message: 'SMTP credentials not configured in environment.' };
+    }
+
+    const mailOptions = {
+      from: `"Nihi Studio" <${smtpUser}>`,
+      to: params.toEmail,
+      subject: `Welcome to Nihi Studio — Your code ${params.couponCode} is inside!`,
+      text: `Welcome to Nihi Studio! Use code ${params.couponCode} (${params.offerText}) at checkout on https://www.nihistudio.com/shop`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+        <body style="margin: 0; padding: 0; background-color: #FAF7F5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+          <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #FAF7F5; padding: 40px 10px;">
+            <tr>
+              <td align="center">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 520px; background-color: #FFFFFF; border-radius: 24px; overflow: hidden; border: 1px solid #EFE9E6; box-shadow: 0 10px 30px rgba(0,0,0,0.04);">
+                  <tr>
+                    <td align="center" style="padding: 36px 30px 20px 30px; background: linear-gradient(180deg, #FDF8F5 0%, #FFFFFF 100%);">
+                      <h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: 3px; color: #1A1818; text-transform: uppercase;">NIHI STUDIO</h1>
+                      <p style="margin: 4px 0 0 0; font-size: 10px; font-weight: 700; letter-spacing: 2px; color: #D4AF37; text-transform: uppercase;">Everyday Fine Jewelry</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 15px 35px 35px 35px; text-align: center;">
+                      <h2 style="font-size: 21px; font-weight: 700; color: #1A1818; margin: 0 0 10px 0;">
+                        Thank You for Subscribing!
+                      </h2>
+                      <p style="font-size: 13px; color: #555555; line-height: 1.6; margin: 0 0 22px 0;">
+                        Welcome to Nihi Studio. Enjoy <strong>${params.offerText}</strong> when you place your order using the code below:
+                      </p>
+                      <div style="background-color: #FDF0F3; border: 1.5px dashed #E9708A; border-radius: 16px; padding: 16px 28px; display: inline-block; margin-bottom: 22px;">
+                        <span style="font-family: 'Courier New', Courier, monospace; font-size: 26px; font-weight: 800; letter-spacing: 4px; color: #C94D6A;">
+                          ${params.couponCode}
+                        </span>
+                      </div>
+                      <div style="text-align: center;">
+                        <a href="https://www.nihistudio.com/shop" style="display: inline-block; background-color: #1A1818; color: #FFFFFF; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; text-decoration: none; padding: 13px 26px; border-radius: 12px;">
+                          Shop Now
+                        </a>
+                      </div>
+                      <p style="margin: 20px 0 0 0; font-size: 11px; color: #888888;">
+                        Apply this code under &ldquo;Have a coupon code?&rdquo; in your Cart or Checkout. 7-day returns on eligible orders.
+                      </p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="background-color: #FAF7F5; padding: 18px 30px; text-align: center; border-top: 1px solid #EFE9E6;">
+                      <p style="margin: 0; font-size: 10px; color: #999999;">
+                        Support: 10 AM – 8 PM, 7 days a week • care@nihistudio.com
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `,
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    return { success: true, message: `Newsletter welcome email sent (ID: ${info.messageId})` };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'SMTP error';
+    console.error('Newsletter welcome email error:', msg);
+    return { success: false, message: msg };
   }
 }

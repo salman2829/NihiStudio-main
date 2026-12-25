@@ -12,7 +12,6 @@ import {
   ArrowRight,
   Sparkles,
   ShoppingBag,
-  Gift,
   Home,
   Building2,
   Edit3,
@@ -100,6 +99,9 @@ export default function CheckoutPage() {
   });
 
   const [isEditingSavedAddress, setIsEditingSavedAddress] = useState(false);
+  const [isEditingPaymentPhone, setIsEditingPaymentPhone] = useState(false);
+  const [paymentPhoneDraft, setPaymentPhoneDraft] = useState('');
+  const [paymentPhoneError, setPaymentPhoneError] = useState<string | null>(null);
 
   React.useEffect(() => {
     // 1. Prefill from savedAddress in Zustand / LocalStorage if present
@@ -324,6 +326,7 @@ export default function CheckoutPage() {
         const isLoaded = await loadRazorpayScript();
 
         if (isLoaded && window.Razorpay && orderData.key && orderData.key !== 'rzp_test_simulated') {
+          const cleanContact = formData.phone.replace(/\D/g, '').slice(-10);
           const options = {
             key: orderData.key,
             amount: orderData.amount,
@@ -332,10 +335,23 @@ export default function CheckoutPage() {
             description: 'Everyday Fine Jewelry',
             image: 'https://www.nihistudio.com/logo.png',
             order_id: orderData.orderId,
+            remember_customer: false,
             prefill: {
-              name: `${formData.firstName} ${formData.lastName}`,
-              email: formData.email,
-              contact: formData.phone,
+              name: `${formData.firstName} ${formData.lastName}`.trim(),
+              email: formData.email.trim(),
+              contact: cleanContact,
+            },
+            readonly: {
+              email: false,
+              contact: false,
+              name: false,
+            },
+            config: {
+              display: {
+                preferences: {
+                  show_default_blocks: true,
+                },
+              },
             },
             theme: {
               color: '#E9708A',
@@ -493,8 +509,8 @@ export default function CheckoutPage() {
                     </div>
                     <span className="font-bold text-gray-900 shrink-0 ml-2">
                       {currency === 'INR'
-                        ? `₹${((item.priceINR + (item.giftWrap ? 199 : 0)) * item.quantity).toLocaleString('en-IN')}`
-                        : `$${(item.priceUSD + (item.giftWrap ? 3 : 0)) * item.quantity}`}
+                        ? `₹${(item.priceINR * item.quantity).toLocaleString('en-IN')}`
+                        : `$${item.priceUSD * item.quantity}`}
                     </span>
                   </div>
                 ))}
@@ -1015,6 +1031,102 @@ export default function CheckoutPage() {
                 </span>
               </div>
 
+              {/* Interactive Payment Contact Bar */}
+              {currency === 'INR' && (
+                <div className="p-3.5 rounded-2xl bg-[#FAF7F5] border border-[#EFE9E6] space-y-2.5">
+                  {!isEditingPaymentPhone ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 text-gray-700 min-w-0">
+                        <Phone className="w-4 h-4 text-[#E9708A] shrink-0" />
+                        <span className="truncate">
+                          Using phone:{' '}
+                          <strong className="font-mono text-gray-900">
+                            {formData.phone ? `+91 ${formData.phone.replace(/\D/g, '').slice(-10)}` : 'Not set yet'}
+                          </strong>
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaymentPhoneDraft(formData.phone.replace(/\D/g, '').slice(-10));
+                            setPaymentPhoneError(null);
+                            setIsEditingPaymentPhone(true);
+                          }}
+                          className="text-xs font-semibold text-[#C94D6A] hover:underline cursor-pointer"
+                        >
+                          Edit phone
+                        </button>
+                        <span className="text-gray-300">|</span>
+                        <button
+                          type="button"
+                          onClick={() => setIsAuthModalOpen(true, 'login')}
+                          className="text-xs font-semibold text-gray-600 hover:text-gray-900 hover:underline cursor-pointer"
+                        >
+                          Switch account
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <label htmlFor="payment-contact-phone" className="text-[11px] font-semibold text-gray-700 block">
+                        Update 10-digit mobile number for Razorpay checkout
+                      </label>
+                      <div className="flex gap-2">
+                        <div className="relative flex-1">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-500">
+                            +91
+                          </span>
+                          <input
+                            id="payment-contact-phone"
+                            type="tel"
+                            maxLength={10}
+                            value={paymentPhoneDraft}
+                            onChange={(e) => {
+                              setPaymentPhoneDraft(e.target.value.replace(/\D/g, '').slice(0, 10));
+                              setPaymentPhoneError(null);
+                            }}
+                            placeholder="9876543210"
+                            className="w-full pl-11 pr-3 py-2 bg-white border border-gray-300 rounded-xl text-xs font-mono text-gray-900 focus:outline-none focus:border-[#E9708A]"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!/^\d{10}$/.test(paymentPhoneDraft)) {
+                              setPaymentPhoneError('Please enter a valid 10-digit mobile number.');
+                              return;
+                            }
+                            setFormData((prev) => ({ ...prev, phone: paymentPhoneDraft }));
+                            if (savedAddress) {
+                              setSavedAddress({ ...savedAddress, phone: paymentPhoneDraft });
+                            }
+                            setIsEditingPaymentPhone(false);
+                            setPaymentPhoneError(null);
+                          }}
+                          className="px-3.5 py-2 bg-[#1A1818] hover:bg-black text-white text-xs font-semibold rounded-xl cursor-pointer"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsEditingPaymentPhone(false);
+                            setPaymentPhoneError(null);
+                          }}
+                          className="px-3 py-2 bg-white border border-gray-200 hover:bg-gray-100 text-gray-600 text-xs font-semibold rounded-xl cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                      {paymentPhoneError && (
+                        <p className="text-[11px] font-medium text-rose-600">{paymentPhoneError}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="space-y-3">
                 {currency === 'INR' ? (
                   <>
@@ -1131,21 +1243,11 @@ export default function CheckoutPage() {
                     <div className="flex-1 min-w-0">
                       <h4 className="font-medium text-gray-900 truncate">{item.productName}</h4>
                       <p className="text-[11px] text-gray-500">{item.variantName} {item.size ? `• ${item.size}` : ''}</p>
-                      {item.engravingText && (
-                        <p className="text-[10px] text-[#C94D6A] font-mono">
-                          Engraved: &ldquo;{item.engravingText}&rdquo;
-                        </p>
-                      )}
-                      {item.giftWrap && (
-                        <p className="text-[10px] text-emerald-700 flex items-center gap-0.5">
-                          <Gift className="w-3 h-3" /> Velvet Gift Box
-                        </p>
-                      )}
                     </div>
                     <span className="font-bold text-gray-900">
                       {currency === 'INR'
-                        ? `₹${((item.priceINR + (item.giftWrap ? 199 : 0)) * item.quantity).toLocaleString('en-IN')}`
-                        : `$${(item.priceUSD + (item.giftWrap ? 3 : 0)) * item.quantity}`}
+                        ? `₹${(item.priceINR * item.quantity).toLocaleString('en-IN')}`
+                        : `$${item.priceUSD * item.quantity}`}
                     </span>
                   </div>
                 ))}

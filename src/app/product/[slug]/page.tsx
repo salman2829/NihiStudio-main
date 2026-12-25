@@ -12,13 +12,10 @@ import {
   RotateCcw,
   Sparkles,
   ChevronRight,
-  Gift,
   Ruler,
   Check,
   ShoppingBag,
   Zap,
-  ChevronDown,
-  Info,
 } from 'lucide-react';
 import { Product } from '@/lib/types';
 import { useStore } from '@/store/useStore';
@@ -77,12 +74,8 @@ export default function ProductDetailPage() {
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [selectedSize, setSelectedSize] = useState<string>('');
-  const [customEngraving, setCustomEngraving] = useState('');
-  const [enableEngraving, setEnableEngraving] = useState(false);
-  const [giftWrap, setGiftWrap] = useState(false);
   const [pincode, setPincode] = useState('');
   const [pincodeStatus, setPincodeStatus] = useState<string | null>(null);
-  const [isPriceAccordionOpen, setIsPriceAccordionOpen] = useState(false);
   const [isAddedToCart, setIsAddedToCart] = useState(false);
   const [zoomStyle, setZoomStyle] = useState<React.CSSProperties>({ display: 'none' });
   const imageContainerRef = useRef<HTMLDivElement>(null);
@@ -137,7 +130,6 @@ export default function ProductDetailPage() {
   // Prices
   const price = currency === 'INR' ? selectedVariant.priceINR : selectedVariant.priceUSD;
   const originalPrice = currency === 'INR' ? selectedVariant.originalPriceINR : selectedVariant.originalPriceUSD;
-  const giftWrapCost = giftWrap ? (currency === 'INR' ? 199 : 3) : 0;
   const discountPercent = Math.round(((originalPrice - price) / originalPrice) * 100);
 
   // Image Magnifier Handlers
@@ -197,8 +189,7 @@ export default function ProductDetailPage() {
       variantName: selectedVariant.name,
       image: currentImage,
       size: product.hasSizes ? selectedSize : undefined,
-      engravingText: enableEngraving && customEngraving.trim() ? customEngraving.trim() : undefined,
-      giftWrap,
+      giftWrap: false,
       priceINR: selectedVariant.priceINR,
       priceUSD: selectedVariant.priceUSD,
       quantity: 1,
@@ -445,80 +436,6 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {/* Custom Engraving Add-On with Live Visual Mockup Preview */}
-            {product.allowsEngraving && (
-              <div className="p-4 rounded-2xl bg-[#FAF7F5] border border-[#EFE9E6] space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-gray-900 uppercase tracking-wide">
-                    <input
-                      type="checkbox"
-                      checked={enableEngraving}
-                      onChange={(e) => setEnableEngraving(e.target.checked)}
-                      className="accent-[#E9708A] w-4 h-4 rounded"
-                    />
-                    <span>Add Free Personalized Engraving</span>
-                  </label>
-                  <span className="text-[10px] font-bold text-[#E9708A] bg-rose-50 px-2 py-0.5 rounded uppercase">
-                    Complimentary
-                  </span>
-                </div>
-
-                {enableEngraving && (
-                  <div className="space-y-2 pt-1 animate-fadeIn">
-                    <div className="relative">
-                      <input
-                        type="text"
-                        maxLength={product.engravingMaxChars || 12}
-                        value={customEngraving}
-                        onChange={(e) => setCustomEngraving(e.target.value.toUpperCase())}
-                        placeholder="ENTER INITIALS OR DATE (e.g. A & S)"
-                        className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-xs font-mono tracking-widest uppercase focus:outline-none focus:border-[#E9708A]"
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 font-mono">
-                        {customEngraving.length}/{product.engravingMaxChars || 12}
-                      </span>
-                    </div>
-
-                    {/* Live Visual Preview on Ring/Plate */}
-                    <div className="p-3 rounded-xl bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200 border border-gray-300 text-center shadow-inner">
-                      <p className="text-[10px] text-gray-500 uppercase tracking-widest font-semibold mb-1">
-                        Laser Engraving Live Preview
-                      </p>
-                      <div className="h-7 flex items-center justify-center bg-gradient-to-r from-neutral-300 via-stone-200 to-neutral-300 rounded px-4">
-                        <span className="font-serif italic text-gray-800 text-sm tracking-[0.2em] select-none font-bold drop-shadow-xs">
-                          {customEngraving ? `✦ ${customEngraving} ✦` : '✦ YOUR TEXT HERE ✦'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Gift Wrap Add-On */}
-            <div className="p-4 rounded-2xl bg-white border border-[#EFE9E6] flex items-center justify-between">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={giftWrap}
-                  onChange={(e) => setGiftWrap(e.target.checked)}
-                  className="accent-[#E9708A] w-4 h-4 rounded"
-                />
-                <div>
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900">
-                    <Gift className="w-3.5 h-3.5 text-[#E9708A]" />
-                    <span>Luxury Velvet Gift Box & Wax Sealed Letter</span>
-                  </div>
-                  <p className="text-[11px] text-gray-500">
-                    Hand-calligraphed card sealed with authentic metallic wax stamp
-                  </p>
-                </div>
-              </label>
-              <span className="text-xs font-bold text-gray-800 shrink-0">
-                +{currency === 'INR' ? '₹199' : '$3'}
-              </span>
-            </div>
-
             {/* Action Buttons (Add to Cart & Buy Now) */}
             <div className="space-y-2.5 pt-2">
               <button
@@ -593,59 +510,6 @@ export default function ProductDetailPage() {
                   </p>
                 )}
               </form>
-            </div>
-
-            {/* Price Transparency Accordion */}
-            <div className="border border-[#EFE9E6] rounded-2xl overflow-hidden">
-              <button
-                onClick={() => setIsPriceAccordionOpen(!isPriceAccordionOpen)}
-                className="w-full p-4 bg-[#FAF7F5] flex items-center justify-between text-left text-xs font-bold uppercase tracking-wider text-gray-900"
-              >
-                <div className="flex items-center gap-2">
-                  <Info className="w-4 h-4 text-[#D4AF37]" />
-                  <span>Transparent Price Breakup</span>
-                </div>
-                <ChevronDown
-                  className={`w-4 h-4 text-gray-500 transition-transform ${
-                    isPriceAccordionOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              {isPriceAccordionOpen && (
-                <div className="p-4 bg-white text-xs text-gray-600 space-y-2 animate-fadeIn">
-                  <div className="flex items-center justify-between pb-1 border-b border-gray-100">
-                    <span>Metal Value ({product.priceBreakdown.metalType})</span>
-                    <span className="font-semibold text-gray-900">
-                      ₹{product.priceBreakdown.metalCostINR.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pb-1 border-b border-gray-100">
-                    <span>Gemstone / Stones ({product.priceBreakdown.gemstoneDescription})</span>
-                    <span className="font-semibold text-gray-900">
-                      ₹{product.priceBreakdown.gemstoneCostINR.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pb-1 border-b border-gray-100">
-                    <span>Artisan Handcrafting & Making Charges</span>
-                    <span className="font-semibold text-gray-900">
-                      ₹{product.priceBreakdown.makingChargesINR.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pb-1 border-b border-gray-100">
-                    <span>GST (3% Government Tax)</span>
-                    <span className="font-semibold text-gray-900">
-                      ₹{product.priceBreakdown.gstINR.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pt-1 font-bold text-gray-900">
-                    <span>Total Net Price</span>
-                    <span className="text-sm text-[#E9708A]">
-                      ₹{product.priceBreakdown.totalINR.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Quality & Service Assurances */}

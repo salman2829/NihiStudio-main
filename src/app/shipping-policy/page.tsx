@@ -41,7 +41,6 @@ export default function ShippingPolicyPage() {
             <ul className="list-disc pl-5 space-y-1.5">
               <li><strong>India (INR):</strong> FREE Express Insured Shipping on orders of ₹{SITE_CONFIG.shipping.freeThresholdINR.toLocaleString('en-IN')} and above (₹{SITE_CONFIG.shipping.flatRateINR} flat fee below ₹{SITE_CONFIG.shipping.freeThresholdINR.toLocaleString('en-IN')}).</li>
               <li><strong>USA &amp; International (USD):</strong> FREE Express Shipping on orders of ${SITE_CONFIG.shipping.freeThresholdUSD} and above (${SITE_CONFIG.shipping.flatRateUSD} flat fee below ${SITE_CONFIG.shipping.freeThresholdUSD}).</li>
-              <li><strong>Luxury Velvet Gift Box Add-On:</strong> Optional gift wrap with wax-sealed card is ₹{SITE_CONFIG.shipping.giftWrapINR} (India) / ${SITE_CONFIG.shipping.giftWrapUSD} (US).</li>
             </ul>
           </section>
 

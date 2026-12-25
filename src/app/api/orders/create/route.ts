@@ -95,8 +95,6 @@ export async function POST(request: Request) {
         const wooLineItems = items.map((item: any) => {
           const itemMeta: Array<{ key: string; value: string }> = [];
           if (item.size) itemMeta.push({ key: 'Size', value: String(item.size) });
-          if (item.engravingText) itemMeta.push({ key: 'Engraving Text', value: String(item.engravingText) });
-          if (item.giftWrap) itemMeta.push({ key: 'Gift Wrap', value: 'Velvet Gift Box & Wax-Sealed Card' });
 
           return {
             product_id: parseInt(String(item.productId || '').replace(/\D/g, '') || '0', 10) || undefined,

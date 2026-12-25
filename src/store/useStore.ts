@@ -140,7 +140,7 @@ export const useStore = create<StoreState>()(
           return false;
         }
 
-        const id = `${item.productId}-${item.variantId}-${item.size || 'std'}-${item.engravingText || 'none'}-${item.giftWrap ? 'gw' : 'nogw'}`;
+        const id = `${item.productId}-${item.variantId}-${item.size || 'std'}`;
         const existing = get().cart.find((i) => i.id === id);
         const maxStock =
           typeof item.maxStock === 'number' && item.maxStock >= 0
@@ -158,11 +158,12 @@ export const useStore = create<StoreState>()(
           return false;
         }
 
+        const sanitizedItem = { ...item, id, maxStock, giftWrap: false, engravingText: undefined };
         const nextCart = existing
           ? get().cart.map((i) =>
-              i.id === id ? { ...i, quantity: i.quantity + item.quantity, maxStock } : i
+              i.id === id ? { ...i, quantity: i.quantity + item.quantity, maxStock, giftWrap: false, engravingText: undefined } : i
             )
-          : [...get().cart, { ...item, id, maxStock }];
+          : [...get().cart, sanitizedItem];
 
         set({ cart: nextCart, cartOwnerId: user.id, isCartOpen: true });
         get().showToast(`Added "${item.productName}" to your cart.`, 'success');
@@ -242,17 +243,11 @@ export const useStore = create<StoreState>()(
       getCartTotal: () => {
         const { user, cart } = get();
         if (!user) return { inr: 0, usd: 0 };
-        const giftCostINR = SITE_CONFIG.shipping.giftWrapINR;
-        const giftCostUSD = SITE_CONFIG.shipping.giftWrapUSD;
         return cart.reduce(
-          (acc, item) => {
-            const gcINR = item.giftWrap ? giftCostINR : 0;
-            const gcUSD = item.giftWrap ? giftCostUSD : 0;
-            return {
-              inr: acc.inr + (item.priceINR + gcINR) * item.quantity,
-              usd: acc.usd + (item.priceUSD + gcUSD) * item.quantity,
-            };
-          },
+          (acc, item) => ({
+            inr: acc.inr + item.priceINR * item.quantity,
+            usd: acc.usd + item.priceUSD * item.quantity,
+          }),
           { inr: 0, usd: 0 }
         );
       },

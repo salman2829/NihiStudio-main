@@ -228,15 +228,15 @@ export async function validateWooCoupon(params: {
   }
 
   // Compute cart subtotals in INR (canonical WooCommerce pricing unit) and USD
-  const cartSubtotalINR = params.items.reduce((acc, item) => {
-    const giftCost = item.giftWrap ? 199 : 0;
-    return acc + (item.priceINR + giftCost) * item.quantity;
-  }, 0);
+  const cartSubtotalINR = params.items.reduce(
+    (acc, item) => acc + item.priceINR * item.quantity,
+    0
+  );
 
-  const cartSubtotalUSD = params.items.reduce((acc, item) => {
-    const giftCost = item.giftWrap ? 3 : 0;
-    return acc + (item.priceUSD + giftCost) * item.quantity;
-  }, 0);
+  const cartSubtotalUSD = params.items.reduce(
+    (acc, item) => acc + item.priceUSD * item.quantity,
+    0
+  );
 
   // 5. Minimum / Maximum spend checks
   const minAmount = parseFloat(matched.minimum_amount || '0') || 0;

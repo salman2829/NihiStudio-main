@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, ShieldCheck, Gift } from 'lucide-react';
+import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -170,8 +170,7 @@ export default function CartDrawer() {
           ) : (
             activeCart.map((item) => {
               const itemPrice = currency === 'INR' ? item.priceINR : item.priceUSD;
-              const giftWrapCost = item.giftWrap ? (currency === 'INR' ? 199 : 3) : 0;
-              const totalPrice = (itemPrice + giftWrapCost) * item.quantity;
+              const totalPrice = itemPrice * item.quantity;
 
               return (
                 <div
@@ -213,18 +212,7 @@ export default function CartDrawer() {
                             {item.size}
                           </span>
                         )}
-                        {item.engravingText && (
-                          <span className="px-1.5 py-0.5 bg-rose-50 text-[#C94D6A] font-mono rounded border border-rose-200">
-                            Engraving: &ldquo;{item.engravingText}&rdquo;
-                          </span>
-                        )}
                       </div>
-
-                      {item.giftWrap && (
-                        <div className="flex items-center gap-1 text-[11px] text-emerald-700 mt-1 font-medium">
-                          <Gift className="w-3 h-3" /> Velvet Gift Box (+{currency === 'INR' ? '₹199' : '$3'})
-                        </div>
-                      )}
                     </div>
 
                     {/* Price and Quantity buttons */}

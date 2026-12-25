@@ -10,7 +10,6 @@ import {
   Minus,
   ArrowRight,
   ShieldCheck,
-  Gift,
   Truck,
 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -149,8 +148,7 @@ export default function CartPage() {
               <div className="bg-white rounded-3xl p-6 border border-[#EFE9E6] shadow-xs divide-y divide-gray-100">
                 {activeCart.map((item) => {
                   const itemPrice = currency === 'INR' ? item.priceINR : item.priceUSD;
-                  const giftWrapCost = item.giftWrap ? (currency === 'INR' ? 199 : 3) : 0;
-                  const itemTotal = (itemPrice + giftWrapCost) * item.quantity;
+                  const itemTotal = itemPrice * item.quantity;
 
                   return (
                     <div key={item.id} className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
@@ -168,17 +166,7 @@ export default function CartPage() {
                           <div className="flex flex-wrap gap-2 text-[11px] text-gray-500">
                             <span className="bg-gray-100 px-2 py-0.5 rounded">Finish: {item.variantName}</span>
                             {item.size && <span className="bg-gray-100 px-2 py-0.5 rounded">Size: {item.size}</span>}
-                            {item.engravingText && (
-                              <span className="bg-rose-50 text-[#C94D6A] px-2 py-0.5 rounded font-mono border border-rose-200">
-                                Engraved: &ldquo;{item.engravingText}&rdquo;
-                              </span>
-                            )}
                           </div>
-                          {item.giftWrap && (
-                            <div className="flex items-center gap-1 text-xs text-emerald-700 font-medium">
-                              <Gift className="w-3.5 h-3.5" /> Velvet Gift Box (+{currency === 'INR' ? '₹199' : '$3'})
-                            </div>
-                          )}
                         </div>
                       </div>
 
