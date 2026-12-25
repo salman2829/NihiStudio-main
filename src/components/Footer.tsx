@@ -224,8 +224,16 @@ export default function Footer() {
           </div>
 
           {/* Built by Zynovex Technologies */}
-          <div className="flex items-center gap-2 bg-[#1A1818] px-4 py-2 rounded-full border border-neutral-800 shadow-sm">
-            <span className="text-[11px] text-gray-400 font-medium">Designed & Developed by</span>
+          <a
+            href="https://www.zynovextechnologies.in/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Designed & Developed by Zynovex Technologies"
+            className="group flex items-center gap-2 bg-[#1A1818] hover:bg-[#221F1F] px-4 py-2 rounded-full border border-neutral-800 hover:border-blue-400/60 shadow-sm transition-colors cursor-pointer"
+          >
+            <span className="text-[11px] text-gray-400 group-hover:text-gray-300 font-medium transition-colors">
+              Designed &amp; Developed by
+            </span>
             <div className="flex items-center gap-1.5 font-bold text-white">
               <Image
                 src="/zynovex-logo.png"
@@ -234,11 +242,11 @@ export default function Footer() {
                 height={24}
                 className="w-6 h-6 rounded-full object-cover shrink-0"
               />
-              <span className="text-xs text-blue-400 font-bold tracking-wide">
+              <span className="text-xs text-blue-400 group-hover:text-blue-300 font-bold tracking-wide transition-colors">
                 Zynovex Technologies
               </span>
             </div>
-          </div>
+          </a>
         </div>
       </div>
     </footer>
