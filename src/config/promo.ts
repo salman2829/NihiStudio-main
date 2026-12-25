@@ -29,8 +29,8 @@ export interface WelcomePromoConfig {
 export const WELCOME_PROMO_CONFIG: WelcomePromoConfig = {
   enabled: true,
   autoFetchLatestWooCoupon: true,
-  delayMs: 1800,
-  cooldownHours: 24,
+  delayMs: 1200,
+  cooldownHours: 0,
   badgeText: 'Exclusive Welcome Privilege',
   headline: 'Welcome to Nihi Studio',
   offerMessage: 'Enjoy a special discount on your first Nihi Studio jewelry order.',

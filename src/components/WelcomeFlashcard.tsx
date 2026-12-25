@@ -10,7 +10,6 @@ import { WELCOME_PROMO_CONFIG } from '@/config/promo';
 interface PromoPayload {
   enabled: boolean;
   delayMs: number;
-  cooldownHours: number;
   badgeText: string;
   headline: string;
   offerMessage: string;
@@ -21,97 +20,55 @@ interface PromoPayload {
   footnote: string;
 }
 
-const SESSION_KEY = 'nihi_welcome_promo_session';
-const STORAGE_KEY = 'nihi_welcome_promo_dismissed_at';
-
 export default function WelcomeFlashcard() {
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [promo, setPromo] = useState<PromoPayload>({ ...WELCOME_PROMO_CONFIG });
 
-  const markSeen = useCallback(() => {
-    try {
-      sessionStorage.setItem(SESSION_KEY, '1');
-      localStorage.setItem(STORAGE_KEY, String(Date.now()));
-    } catch {
-      // Ignore storage access errors in restricted modes
-    }
-  }, []);
-
   const handleClose = useCallback(() => {
-    markSeen();
     setIsOpen(false);
-  }, [markSeen]);
+  }, []);
 
   useEffect(() => {
     if (!WELCOME_PROMO_CONFIG.enabled) return;
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
+    const delay = Math.min(1500, Math.max(1000, WELCOME_PROMO_CONFIG.delayMs || 1200));
 
-    const alreadySeenRecently = (cooldownHours: number): boolean => {
-      try {
-        if (sessionStorage.getItem(SESSION_KEY) === '1') return true;
-        const lastRaw = localStorage.getItem(STORAGE_KEY);
-        if (lastRaw) {
-          const lastMs = Number(lastRaw);
-          const ttlMs = cooldownHours * 60 * 60 * 1000;
-          if (!Number.isNaN(lastMs) && Date.now() - lastMs < ttlMs) {
-            return true;
-          }
+    // Fetch live WooCommerce coupon in parallel without blocking popup mount timing
+    fetch('/api/promo', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data || typeof data.enabled !== 'boolean') return;
+        if (!data.enabled) {
+          setIsOpen(false);
+          return;
         }
-      } catch {
-        return false;
-      }
-      return false;
-    };
-
-    if (alreadySeenRecently(WELCOME_PROMO_CONFIG.cooldownHours)) {
-      return;
-    }
-
-    async function initPromo() {
-      let activePromo: PromoPayload = { ...WELCOME_PROMO_CONFIG };
-      try {
-        const res = await fetch('/api/promo', { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          if (data && typeof data.enabled === 'boolean') {
-            activePromo = { ...activePromo, ...data };
-          }
-        }
-      } catch {
+        setPromo((prev) => ({ ...prev, ...data }));
+      })
+      .catch(() => {
         // Fallback smoothly to static config
+      });
+
+    // Show reliably on every fresh page open / refresh (stays mounted across internal SPA navigation)
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      const state = useStore.getState();
+      const otherModalOpen =
+        state.isAuthModalOpen ||
+        state.isCartOpen ||
+        state.isSearchOpen ||
+        state.isSizeModalOpen;
+      if (!otherModalOpen) {
+        setIsOpen(true);
       }
-
-      if (cancelled || !activePromo.enabled) return;
-      if (alreadySeenRecently(activePromo.cooldownHours)) return;
-
-      setPromo(activePromo);
-      const delay = Math.min(2500, Math.max(1200, activePromo.delayMs || 1800));
-
-      timer = setTimeout(() => {
-        if (cancelled) return;
-        const state = useStore.getState();
-        const otherModalOpen =
-          state.isAuthModalOpen ||
-          state.isCartOpen ||
-          state.isSearchOpen ||
-          state.isSizeModalOpen;
-        if (!otherModalOpen) {
-          markSeen();
-          setIsOpen(true);
-        }
-      }, delay);
-    }
-
-    void initPromo();
+    }, delay);
 
     return () => {
       cancelled = true;
-      if (timer) clearTimeout(timer);
+      clearTimeout(timer);
     };
-  }, [markSeen]);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
