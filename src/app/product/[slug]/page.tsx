@@ -79,6 +79,26 @@ export default function ProductDetailPage() {
   const [isAddedToCart, setIsAddedToCart] = useState(false);
   const [zoomStyle, setZoomStyle] = useState<React.CSSProperties>({ display: 'none' });
   const imageContainerRef = useRef<HTMLDivElement>(null);
+  const mobileCarouselRef = useRef<HTMLDivElement>(null);
+
+  const handleSelectImage = (idx: number) => {
+    setSelectedImageIndex(idx);
+    if (mobileCarouselRef.current) {
+      mobileCarouselRef.current.scrollTo({
+        left: idx * mobileCarouselRef.current.clientWidth,
+        behavior: 'smooth',
+      });
+    }
+  };
+
+  const handleCarouselScroll = () => {
+    const el = mobileCarouselRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const nextIdx = Math.round(el.scrollLeft / el.clientWidth);
+    if (nextIdx !== selectedImageIndex && nextIdx >= 0) {
+      setSelectedImageIndex(nextIdx);
+    }
+  };
 
   React.useEffect(() => {
     if (product?.hasSizes && product?.availableSizes?.[0]) {
@@ -230,42 +250,93 @@ export default function ProductDetailPage() {
               {images.map((img: string, idx: number) => (
                 <button
                   key={idx}
-                  onClick={() => setSelectedImageIndex(idx)}
-                  className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-[#FAF7F5] border-2 transition-all shrink-0 ${
+                  type="button"
+                  onClick={() => handleSelectImage(idx)}
+                  aria-label={`View image ${idx + 1}`}
+                  className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-[#FAF7F5] border-2 transition-all shrink-0 cursor-pointer ${
                     selectedImageIndex === idx
                       ? 'border-[#E9708A] shadow-md scale-95'
                       : 'border-transparent hover:border-gray-300 opacity-80 hover:opacity-100'
                   }`}
                 >
-                  <Image src={img} alt={`View ${idx + 1}`} fill className="object-cover" />
+                  <Image src={img} alt={`View ${idx + 1}`} fill draggable={false} className="object-cover select-none" />
                 </button>
               ))}
             </div>
 
-            {/* Main Interactive Magnifier View */}
-            <div className="flex-1 relative aspect-square w-full sm:max-w-md rounded-3xl overflow-hidden bg-[#FAF7F5] border border-[#EFE9E6] mx-auto sm:mx-0 shadow-xs">
+            {/* Main Image Area: Native Touch-Swipe Carousel (Mobile) + Magnifier Zoom (Desktop) */}
+            <div className="flex-1 relative aspect-square w-full sm:max-w-md rounded-3xl bg-[#FAF7F5] border border-[#EFE9E6] mx-auto sm:mx-0 shadow-xs">
+              {/* Mobile Touch-Scrollable Carousel */}
+              <div
+                ref={mobileCarouselRef}
+                onScroll={handleCarouselScroll}
+                style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
+                className="sm:hidden flex w-full h-full overflow-x-auto snap-x snap-mandatory no-scrollbar rounded-3xl"
+              >
+                {images.map((img: string, idx: number) => (
+                  <div
+                    key={idx}
+                    className="relative min-w-full w-full h-full shrink-0 snap-center snap-always select-none"
+                  >
+                    <Image
+                      src={img}
+                      alt={`${product.name} - photo ${idx + 1}`}
+                      fill
+                      priority={idx === 0}
+                      draggable={false}
+                      sizes="100vw"
+                      className="object-cover object-center select-none"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* Mobile Pagination Dots & Counter Badge */}
+              {images.length > 1 && (
+                <>
+                  <div className="sm:hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/35 backdrop-blur-xs">
+                    {images.map((_, idx: number) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleSelectImage(idx)}
+                        aria-label={`Go to photo ${idx + 1}`}
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                          selectedImageIndex === idx ? 'w-4 bg-[#E9708A]' : 'w-1.5 bg-white/75'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <div className="sm:hidden absolute bottom-3 right-3 z-20 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-[10px] font-semibold text-white tracking-wider pointer-events-none">
+                    {selectedImageIndex + 1} / {images.length}
+                  </div>
+                </>
+              )}
+
+              {/* Desktop Interactive Magnifier View (Unchanged) */}
               <div
                 ref={imageContainerRef}
                 onMouseMove={handleMouseMove}
                 onMouseLeave={handleMouseLeave}
-                className="relative w-full h-full cursor-crosshair overflow-hidden group"
+                className="hidden sm:block relative w-full h-full cursor-crosshair overflow-hidden rounded-3xl group"
               >
                 <Image
                   src={currentImage}
                   alt={product.name}
                   fill
                   priority
-                  className="object-cover object-center"
+                  draggable={false}
+                  className="object-cover object-center select-none"
                 />
 
                 {/* Magnified Hover Layer */}
                 <div
-                  className="absolute inset-0 pointer-events-none rounded-3xl transition-opacity duration-150 shadow-2xl hidden sm:block"
+                  className="absolute inset-0 pointer-events-none rounded-3xl transition-opacity duration-150 shadow-2xl"
                   style={zoomStyle}
                 />
 
                 {/* Hover hint */}
-                <div className="absolute bottom-3 right-3 px-3 py-1 bg-black/60 backdrop-blur-md rounded-full text-[10px] text-white font-medium pointer-events-none group-hover:opacity-0 transition-opacity hidden sm:block">
+                <div className="absolute bottom-3 right-3 px-3 py-1 bg-black/60 backdrop-blur-md rounded-full text-[10px] text-white font-medium pointer-events-none group-hover:opacity-0 transition-opacity">
                   🔍 Roll cursor to zoom in
                 </div>
               </div>
@@ -387,7 +458,7 @@ export default function ProductDetailPage() {
                     key={v.id}
                     onClick={() => {
                       setSelectedVariantIndex(idx);
-                      setSelectedImageIndex(0);
+                      handleSelectImage(0);
                     }}
                     className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all ${
                       selectedVariantIndex === idx

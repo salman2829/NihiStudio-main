@@ -68,6 +68,15 @@ h1, h2, h3, h4, .font-serif-luxury {
   animation: shimmer 2.5s infinite;
 }
 
+/* Hide horizontal scrollbar on touch carousels & strips */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Glassmorphism */
 .glass-luxury {
   background: rgba(255, 255, 255, 0.85);
