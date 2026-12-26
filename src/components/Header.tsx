@@ -21,11 +21,11 @@ import { useStore } from '@/store/useStore';
 
 const NAV_LINKS = [
   { name: 'All Jewelry', href: '/shop' },
+  { name: 'Chain', href: '/shop?category=Chain' },
+  { name: 'Necklace Sets', href: '/shop?category=Necklace+Sets' },
+  { name: 'Necklace', href: '/shop?category=necklace' },
+  { name: 'Bracelet', href: '/shop?category=Bracelet' },
   { name: 'Rings', href: '/shop?category=Rings' },
-  { name: 'Earrings', href: '/shop?category=Earrings' },
-  { name: 'Necklaces', href: '/shop?category=Necklaces' },
-  { name: 'Bracelets', href: '/shop?category=Bracelets' },
-  { name: "Men's", href: "/shop?category=Men's" },
   { name: 'Gifting Studio', href: '/shop?category=Gifts', highlight: true },
 ];
 

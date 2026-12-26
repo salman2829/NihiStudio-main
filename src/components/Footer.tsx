@@ -172,12 +172,12 @@ export default function Footer() {
           <div className="space-y-3">
             <h4 className="text-xs font-bold text-white uppercase tracking-wider">Collections</h4>
             <ul className="space-y-2">
-              <li><Link href="/shop?category=Rings" className="hover:text-white transition-colors">Solitaire & Bands</Link></li>
-              <li><Link href="/shop?category=Earrings" className="hover:text-white transition-colors">Huggies & Drops</Link></li>
-              <li><Link href="/shop?category=Necklaces" className="hover:text-white transition-colors">Pendants & Chokers</Link></li>
-              <li><Link href="/shop?category=Bracelets" className="hover:text-white transition-colors">Tennis Bracelets</Link></li>
-              <li><Link href="/shop?category=Men's" className="hover:text-white transition-colors">Men&apos;s Silver Bands</Link></li>
-              <li><Link href="/shop?category=Gifts" className="hover:text-white transition-colors">Velvet Gift Sets</Link></li>
+              <li><Link href="/shop?category=Chain" className="hover:text-white transition-colors">Chains</Link></li>
+              <li><Link href="/shop?category=Necklace+Sets" className="hover:text-white transition-colors">Necklace Sets</Link></li>
+              <li><Link href="/shop?category=necklace" className="hover:text-white transition-colors">Necklaces</Link></li>
+              <li><Link href="/shop?category=Bracelet" className="hover:text-white transition-colors">Bracelets</Link></li>
+              <li><Link href="/shop?category=Rings" className="hover:text-white transition-colors">Rings</Link></li>
+              <li><Link href="/shop" className="hover:text-white transition-colors">All Jewelry</Link></li>
             </ul>
           </div>
 

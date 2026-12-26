@@ -77,7 +77,12 @@ function ShopContent() {
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       if (showOnlyWishlist && !wishlist.includes(p.id)) return false;
-      if (selectedCategory !== 'all' && p.category.toLowerCase() !== selectedCategory.toLowerCase()) return false;
+      if (selectedCategory !== 'all') {
+        const target = selectedCategory.toLowerCase();
+        const inPrimary = p.category.toLowerCase() === target;
+        const inAll = (p.categories || []).some((c) => c.toLowerCase() === target);
+        if (!inPrimary && !inAll) return false;
+      }
       if (selectedMetal !== 'all' && p.metal !== selectedMetal) return false;
       if (searchQuery && !matchesProductSearch(p, searchQuery)) return false;
       return true;

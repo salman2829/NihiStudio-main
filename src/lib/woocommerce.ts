@@ -49,9 +49,27 @@ export function isWooCommerceConfigured(): boolean {
   return Boolean(WOOCOMMERCE_API_URL && WOOCOMMERCE_CONSUMER_KEY && WOOCOMMERCE_CONSUMER_SECRET);
 }
 
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+      const code = parseInt(hex, 16);
+      return Number.isNaN(code) ? _ : String.fromCodePoint(code);
+    })
+    .replace(/&#([0-9]+);/g, (_, dec: string) => {
+      const code = parseInt(dec, 10);
+      return Number.isNaN(code) ? _ : String.fromCodePoint(code);
+    });
+}
+
 function stripHtml(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  return raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return decodeHtmlEntities(raw.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
 
 function colorHexFromName(name: string): string {
@@ -220,7 +238,7 @@ async function fetchProductReviews(productId: number): Promise<Review[]> {
     if (!Array.isArray(data)) return [];
     return (data as WooReviewRaw[]).map((r): Review => ({
       id: `wc-rev-${r.id}`,
-      author: r.reviewer || 'Customer',
+      author: decodeHtmlEntities(r.reviewer || 'Customer'),
       rating: Math.max(1, Math.min(5, Number(r.rating) || 5)),
       date: r.date_created
         ? new Date(r.date_created).toLocaleDateString('en-IN', {
@@ -251,10 +269,10 @@ async function mapWooProduct(
       : [FALLBACK_JEWELRY_IMAGE];
 
   const categories = Array.isArray(item.categories)
-    ? item.categories.map((c) => c?.name).filter((s): s is string => Boolean(s))
+    ? item.categories.map((c) => (c?.name ? decodeHtmlEntities(c.name) : '')).filter(Boolean)
     : [];
   const tags = Array.isArray(item.tags)
-    ? item.tags.map((t) => t?.name).filter((s): s is string => Boolean(s))
+    ? item.tags.map((t) => (t?.name ? decodeHtmlEntities(t.name) : '')).filter(Boolean)
     : [];
   const categoryName = categories[0] || 'Jewelry';
 
@@ -325,7 +343,7 @@ async function mapWooProduct(
     wooId: Number(item.id),
     productType: item.type || 'simple',
     catalogVisibility: item.catalog_visibility || 'visible',
-    name: item.name || `Jewelry Item #${item.id}`,
+    name: decodeHtmlEntities(item.name || `Jewelry Item #${item.id}`),
     slug: item.slug || `product-${item.id}`,
     subtitle: rawShortDesc.slice(0, 120) || categoryName,
     category: categoryName,
@@ -449,7 +467,7 @@ export async function getCategories(): Promise<StoreCategory[]> {
       .filter((cat) => !(cat.slug === 'uncategorized' && (cat.count || 0) === 0))
       .map((cat): StoreCategory => ({
         id: String(cat.id),
-        name: cat.name,
+        name: decodeHtmlEntities(cat.name),
         slug: cat.slug,
         image: cat.image?.src || FALLBACK_JEWELRY_IMAGE,
         itemCount: Number(cat.count) || 0,
